@@ -148,6 +148,10 @@ class SensCritique:
         await self.aclose()
 
     async def aclose(self) -> None:
+        """Close the underlying HTTP client.
+
+        Called for you when the client is used as an async context manager.
+        """
         await self._transport.aclose()
 
     # -- collection ---------------------------------------------------------

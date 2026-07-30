@@ -28,6 +28,7 @@ class Universe(StrEnum):
 
     @property
     def numeric_id(self) -> int:
+        """The id this universe carries in site URLs (``?universe=N``)."""
         return _UNIVERSE_IDS[self]
 
 
@@ -505,6 +506,7 @@ class RatingHistogram(BaseModel):
 
     @property
     def total(self) -> int:
+        """How many users rated the work at all."""
         return sum(self.counts)
 
 
@@ -642,4 +644,5 @@ class BulkResult[T](BaseModel):
 
     @property
     def ok(self) -> bool:
+        """True when every item parsed and nothing was skipped."""
         return not self.errors

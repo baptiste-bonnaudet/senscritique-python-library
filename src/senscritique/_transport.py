@@ -145,6 +145,7 @@ class AsyncTransport:
         await self.aclose()
 
     async def aclose(self) -> None:
+        """Close the HTTP client, unless it was injected by the caller."""
         if self._owns_client:
             await self._client.aclose()
 

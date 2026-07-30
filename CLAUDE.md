@@ -29,3 +29,4 @@ Async Python client library for SensCritique (senscritique.com), built on its Gr
 ## Conventions
 
 - When probing the live SensCritique API during development: keep it to a handful of requests, always with delays, always with the spoofed browser User-Agent.
+- Every public class, function and method carries a docstring, and `tests/unit/test_docstrings.py` fails when one does not. The library is read through `help()` and IDE tooltips as much as through `docs/`. Dunders are exempt: document the class instead. `SensCritiqueSync` mirrors the async client, so its docstrings mirror them too, noting where the return type differs.

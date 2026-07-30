@@ -63,6 +63,25 @@ class SensCritiqueSync:
 
         with SensCritiqueSync() as sc:
             results = sc.search("dune", universe="movie")
+            for item in sc.collection("some_user"):
+                ...
+
+    Every operation mirrors its async counterpart one for one, with the same
+    parameters and the same guarantees; only the return types change.
+    Operations that are async iterators there are plain
+    :class:`~collections.abc.Iterator` here, driven a page at a time on the
+    background loop, so a listing stays lazy and can be abandoned early.
+
+    Paginated operations come in pairs. The bare form iterates and skips
+    malformed items with a log line. The ``_all`` form walks the whole listing
+    and returns a :class:`BulkResult`, where ``items`` holds what parsed and
+    ``errors`` holds what did not, so a bulk export never silently loses rows.
+    Both take ``strict=True`` to raise :class:`ParseError` on the first bad
+    item instead.
+
+    Rate limiting (one request per 2.5 s) and retries apply here exactly as
+    they do to the async client, and they are shared across every call on one
+    instance: reuse a single client rather than building one per call.
     """
 
     def __init__(
@@ -73,6 +92,11 @@ class SensCritiqueSync:
         retry: RetryConfig | None = None,
         timeout: httpx.Timeout | None = None,
     ) -> None:
+        """Start the private event loop thread and build the async client.
+
+        Takes the same tuning as :class:`~senscritique.SensCritique`:
+        ``user_agent``, ``rate_limit``, ``retry`` and ``timeout``.
+        """
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(
             target=self._loop.run_forever, name="senscritique-sync", daemon=True
@@ -114,6 +138,10 @@ class SensCritiqueSync:
         self.close()
 
     def close(self) -> None:
+        """Close the HTTP client and stop the background event loop.
+
+        Idempotent; :meth:`__exit__` calls it for you.
+        """
         if self._loop.is_closed():
             return
         self._call(self._client.aclose())
@@ -137,6 +165,16 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[UserCollectionItem]:
+        """Iterate over a user's collection, page by page.
+
+        Optional server-side filters: ``genre_id``, ``year_date_done`` (the year
+        the item was marked done, not its release year), ``keywords`` (title
+        search), ``order`` (:class:`CollectionSort`) and ``is_agenda``.
+
+        Lenient by default: malformed items are logged and skipped, and
+        ``strict=True`` raises :class:`ParseError` on the first one. Raises
+        :class:`UserNotFoundError` for unknown usernames.
+        """
         return self._iterate(
             self._client.collection(
                 username,
@@ -166,6 +204,12 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[UserCollectionItem]:
+        """Collect a whole collection into a :class:`BulkResult`.
+
+        Same filters as :meth:`collection`, but skipped items come back in
+        ``errors`` rather than only reaching the log. Expect a long rate-limited
+        walk: a thousand items is roughly 45 minutes at the default interval.
+        """
         return self._call(
             self._client.collection_all(
                 username,
@@ -182,6 +226,10 @@ class SensCritiqueSync:
         )
 
     def user_profile(self, username: str) -> UserProfile:
+        """Fetch a user's public profile, stats and per-universe counts.
+
+        Raises :class:`UserNotFoundError` for unknown usernames.
+        """
         return self._call(self._client.user_profile(username))
 
     def search_users(
@@ -192,10 +240,9 @@ class SensCritiqueSync:
         offset: int = 0,
         strict: bool = False,
     ) -> list[UserSearchHit]:
+        """Search user accounts by name."""
         return self._call(
-            self._client.search_users(
-                query, limit=limit, offset=offset, strict=strict
-            )
+            self._client.search_users(query, limit=limit, offset=offset, strict=strict)
         )
 
     def search(
@@ -207,6 +254,7 @@ class SensCritiqueSync:
         offset: int = 0,
         strict: bool = False,
     ) -> list[WorkSummary]:
+        """Search works, optionally restricted to one universe."""
         return self._call(
             self._client.search(
                 query, universe, limit=limit, offset=offset, strict=strict
@@ -221,11 +269,16 @@ class SensCritiqueSync:
         limit: int = 10,
         strict: bool = False,
     ) -> list[AutocompleteHit]:
+        """Instant-search suggestions: works and people mixed.
+
+        Each hit carries either ``work`` or ``contact``, never both.
+        """
         return self._call(
             self._client.autocomplete(keywords, universe, limit=limit, strict=strict)
         )
 
     def work_details(self, id_or_url: int | str) -> WorkDetails:
+        """Fetch details for one work by numeric id or SensCritique URL."""
         return self._call(self._client.work_details(id_or_url))
 
     def work_reviews(
@@ -237,6 +290,11 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[Review]:
+        """Iterate over a work's reviews, page by page.
+
+        ``filter`` narrows to positive, negative, recommended or scout reviews;
+        ``sort_by`` orders them.
+        """
         return self._iterate(
             self._client.work_reviews(
                 id_or_url,
@@ -256,6 +314,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[Review]:
+        """Collect all reviews of a work into a :class:`BulkResult`."""
         return self._call(
             self._client.work_reviews_all(
                 id_or_url,
@@ -274,6 +333,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[ShoutSummary]:
+        """Iterate over a work's shouts (short comments), page by page."""
         return self._iterate(
             self._client.work_shouts(
                 id_or_url, order=order, strict=strict, page_size=page_size
@@ -288,6 +348,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[ShoutSummary]:
+        """Collect all shouts of a work into a :class:`BulkResult`."""
         return self._call(
             self._client.work_shouts_all(
                 id_or_url, order=order, strict=strict, page_size=page_size
@@ -303,6 +364,12 @@ class SensCritiqueSync:
         offset: int = 0,
         strict: bool = False,
     ) -> list[TopChartEntry]:
+        """Fetch a generated topchart, such as a universe's "Top 111".
+
+        ``subtype`` is one of the API's ``TopSubtype`` values: ``TOP_111``,
+        ``TOP_111_ANIME`` or ``TOP_100_OUT_OF_TOP_10``. Each entry pairs a
+        ranking position with the work.
+        """
         return self._call(
             self._client.topchart(
                 universe, subtype, limit=limit, offset=offset, strict=strict
@@ -310,9 +377,15 @@ class SensCritiqueSync:
         )
 
     def review(self, url_or_id: int | str) -> Review:
+        """Fetch a review by its numeric id or its URL.
+
+        Review URLs look like ``/film/{slug}/critique/{id}``, as returned in
+        :attr:`UserCollectionItem.review_url`.
+        """
         return self._call(self._client.review(url_or_id))
 
     def list_details(self, id_or_url: int | str) -> ListSummary:
+        """Fetch a list's metadata (label, author, counts) without its items."""
         return self._call(self._client.list_details(id_or_url))
 
     def list_items(
@@ -322,6 +395,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[ListItem]:
+        """Iterate over a list's items: a work, its position and its annotation."""
         return self._iterate(
             self._client.list_items(id_or_url, strict=strict, page_size=page_size)
         )
@@ -333,10 +407,9 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[ListItem]:
+        """Collect all items of a list into a :class:`BulkResult`."""
         return self._call(
-            self._client.list_items_all(
-                id_or_url, strict=strict, page_size=page_size
-            )
+            self._client.list_items_all(id_or_url, strict=strict, page_size=page_size)
         )
 
     def search_lists(
@@ -347,16 +420,21 @@ class SensCritiqueSync:
         offset: int = 0,
         strict: bool = False,
     ) -> list[ListSearchHit]:
+        """Search lists by title."""
         return self._call(
-            self._client.search_lists(
-                query, limit=limit, offset=offset, strict=strict
-            )
+            self._client.search_lists(query, limit=limit, offset=offset, strict=strict)
         )
 
     def top10_list(self, universe: Universe | str = Universe.MOVIE) -> ListSummary:
+        """Fetch the site's aggregated "Top 100 of Top 10s" list metadata.
+
+        This is the list itself, not its entries: pass the returned id to
+        :meth:`list_items` to read those.
+        """
         return self._call(self._client.top10_list(universe))
 
     def poll(self, id_or_url: int | str) -> PollSummary:
+        """Fetch a poll's metadata without its ranked works."""
         return self._call(self._client.poll(id_or_url))
 
     def poll_works(
@@ -366,6 +444,11 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[WorkSummary]:
+        """Iterate over a poll's ranked works.
+
+        ``Poll.products`` exposes no total, so iteration stops on the first
+        short page rather than on a count.
+        """
         return self._iterate(
             self._client.poll_works(id_or_url, strict=strict, page_size=page_size)
         )
@@ -377,13 +460,13 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[WorkSummary]:
+        """Collect all ranked works of a poll into a :class:`BulkResult`."""
         return self._call(
-            self._client.poll_works_all(
-                id_or_url, strict=strict, page_size=page_size
-            )
+            self._client.poll_works_all(id_or_url, strict=strict, page_size=page_size)
         )
 
     def top_polls(self, *, strict: bool = False) -> list[PollSummary]:
+        """Fetch the currently featured polls."""
         return self._call(self._client.top_polls(strict=strict))
 
     def polls(
@@ -395,6 +478,12 @@ class SensCritiqueSync:
         sort_by: str | None = None,
         strict: bool = False,
     ) -> list[PollSummary]:
+        """Browse polls, optionally restricted to one universe.
+
+        ``sort_by`` is one of the API's ``PollSortBy`` values (``ALL``, ``NEW``,
+        ``COMPLETE``, ``INCOMPLETE``, ``NOT_STARTED``); the completion states
+        are meaningless without auth.
+        """
         return self._call(
             self._client.polls(
                 universe, limit=limit, offset=offset, sort_by=sort_by, strict=strict
@@ -409,15 +498,19 @@ class SensCritiqueSync:
         offset: int = 0,
         strict: bool = False,
     ) -> list[PollSearchHit]:
+        """Search polls by title."""
         return self._call(
-            self._client.search_polls(
-                query, limit=limit, offset=offset, strict=strict
-            )
+            self._client.search_polls(query, limit=limit, offset=offset, strict=strict)
         )
 
     def genres(
         self, universe: Universe | str = Universe.MOVIE, *, strict: bool = False
     ) -> list[Genre]:
+        """List a universe's genres.
+
+        Genre ids, never labels, are what :meth:`genre_products` and the
+        ``genre_id`` collection filter expect, and they differ per universe.
+        """
         return self._call(self._client.genres(universe, strict=strict))
 
     def genre_products(
@@ -429,6 +522,11 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[WorkSummary]:
+        """Browse a universe's works, optionally narrowed to one genre.
+
+        ``genre_id`` comes from :meth:`genres`; omitting it browses the whole
+        universe.
+        """
         return self._iterate(
             self._client.genre_products(
                 universe,
@@ -448,6 +546,11 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[WorkSummary]:
+        """Collect a genre listing into a :class:`BulkResult`.
+
+        A universe holds six figures of works, so pass ``genre_id`` and expect a
+        long, rate-limited walk.
+        """
         return self._call(
             self._client.genre_products_all(
                 universe,
@@ -467,6 +570,11 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[WorkSummary]:
+        """Browse a universe by release, most recent releases first.
+
+        ``year`` narrows to one release year; without it the listing spans the
+        whole universe.
+        """
         return self._iterate(
             self._client.products_by_release(
                 universe,
@@ -486,6 +594,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[WorkSummary]:
+        """Collect a release listing into a :class:`BulkResult`."""
         return self._call(
             self._client.products_by_release_all(
                 universe,
@@ -505,6 +614,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[WorkSummary]:
+        """Browse the works released in one calendar month."""
         return self._iterate(
             self._client.products_by_month(
                 year, month, universe, strict=strict, page_size=page_size
@@ -520,6 +630,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[WorkSummary]:
+        """Collect one month of releases into a :class:`BulkResult`."""
         return self._call(
             self._client.products_by_month_all(
                 year, month, universe, strict=strict, page_size=page_size
@@ -536,6 +647,11 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[WorkSummary]:
+        """Browse the works released on one exact date.
+
+        Backed by the API's misnamed ``productsByWeek`` field, which returns a
+        single day rather than a week. Most French releases land on Wednesdays.
+        """
         return self._iterate(
             self._client.products_by_day(
                 year, month, day, universe, strict=strict, page_size=page_size
@@ -552,6 +668,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[WorkSummary]:
+        """Collect one day of releases into a :class:`BulkResult`."""
         return self._call(
             self._client.products_by_day_all(
                 year, month, day, universe, strict=strict, page_size=page_size
@@ -567,6 +684,12 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[WorkSummary]:
+        """Iterate over the contents of a franchise.
+
+        ``franchise_id`` is :attr:`Franchise.id` from :meth:`work_details`, the
+        ``/groupe/`` URL segment. A franchise spans universes: without a
+        ``universe`` filter, works of unmapped universes are skipped leniently.
+        """
         return self._iterate(
             self._client.group_products(
                 franchise_id,
@@ -586,6 +709,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[WorkSummary]:
+        """Collect a franchise's contents into a :class:`BulkResult`."""
         return self._call(
             self._client.group_products_all(
                 franchise_id,
@@ -597,6 +721,12 @@ class SensCritiqueSync:
         )
 
     def providers(self, *, strict: bool = False) -> list[StreamingProvider]:
+        """List the streaming services SensCritique knows about.
+
+        Ids feed :meth:`streaming_explorer` and match
+        :attr:`Provider.provider_id` on work details, so a work's availability
+        can be joined against this catalogue.
+        """
         return self._call(self._client.providers(strict=strict))
 
     def streaming_explorer(
@@ -613,6 +743,13 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[WorkSummary]:
+        """Browse what is streaming, filtered like the site's explorer.
+
+        ``provider_ids`` come from :meth:`providers` and ``genre_ids`` from
+        :meth:`genres`; ``years`` and ``ratings`` are inclusive ``[min, max]``
+        bounds. The API's own facets (countries, period) and its per-user
+        ``myProviders`` are not exposed.
+        """
         return self._iterate(
             self._client.streaming_explorer(
                 universe,
@@ -642,6 +779,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[WorkSummary]:
+        """Collect a streaming listing into a :class:`BulkResult`."""
         return self._call(
             self._client.streaming_explorer_all(
                 universe,
@@ -665,6 +803,12 @@ class SensCritiqueSync:
         type: DiscoveryType | str | None = None,
         excluded_ids: Sequence[int] | None = None,
     ) -> Discovery:
+        """Draw suggestions from the site's discovery roulette.
+
+        Returns the two public slots, a fresh release and a popular work; the
+        wish and recommendation slots need a session and stay ``None``. Pass
+        ``excluded_ids`` to re-draw without works already seen.
+        """
         return self._call(
             self._client.discover_products(
                 universe, mood=mood, type=type, excluded_ids=excluded_ids
@@ -672,6 +816,11 @@ class SensCritiqueSync:
         )
 
     def contact(self, id_or_url: int | str) -> ContactDetails:
+        """Fetch a person (or company, label, studio) by numeric id or URL.
+
+        People URLs look like ``/contact/{slug}/{id}``, as returned by
+        :meth:`autocomplete` and :meth:`search_contacts`.
+        """
         return self._call(self._client.contact(id_or_url))
 
     def contact_products(
@@ -684,6 +833,12 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> Iterator[WorkSummary]:
+        """Iterate over the works a person is credited on.
+
+        ``profession`` is one of the raw API tags exposed as
+        :attr:`ContactDetails.professions` (``"directors"``, ``"actors"``,
+        ``"producers"``...); without it, every credit is returned.
+        """
         return self._iterate(
             self._client.contact_products(
                 id_or_url,
@@ -705,6 +860,7 @@ class SensCritiqueSync:
         strict: bool = False,
         page_size: int = DEFAULT_PAGE_SIZE,
     ) -> BulkResult[WorkSummary]:
+        """Collect a person's credits into a :class:`BulkResult`."""
         return self._call(
             self._client.contact_products_all(
                 id_or_url,
@@ -724,6 +880,7 @@ class SensCritiqueSync:
         offset: int = 0,
         strict: bool = False,
     ) -> list[ContactSearchHit]:
+        """Search people (and companies, labels, studios) by name."""
         return self._call(
             self._client.search_contacts(
                 query, limit=limit, offset=offset, strict=strict
