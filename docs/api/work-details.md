@@ -17,11 +17,19 @@ Unknown ids yield `data.product: null` (HTTP 200).
 (seconds), `dateRelease`, `frenchReleaseDate`, `genresInfos { label }`,
 `medias { picture backdrop screenshot }`, and the per-universe creator
 lists: `directors`, `creators`, `authors`, `developers`, `artists`
-(each `{ name }`). The library takes the first non-empty creator list.
+(each `{ name person_id url }`). The library takes the first non-empty
+creator list.
+
+Credited people carry an id, verified live 2026-07: asking `directors {
+name person_id url }` returns `person_id: 42786` for Denis Villeneuve, the
+same id `contact_products` takes. The library exposes those as
+`directed_by`, `written_by` and `produced_by` alongside the plain-name
+`creators`, `screenwriters` and `producers`; an entry the API leaves
+without an id appears in the name list only.
 
 Since v0.2 the query also consumes:
 
-- `screenwriters { name }`, `producers { name }` (name lists).
+- `screenwriters { name person_id url }`, `producers { name person_id url }`.
 - `actors { name role url person_id }`: main cast; pass
   `actors(fullCasting: true)` for the full list (the library does not).
 - `alternativeTitles`: `[String]`.
@@ -57,7 +65,10 @@ Since v0.2 the query also consumes:
       "duration": 5640,
       "dateRelease": "1927-11-04",
       "genresInfos": [{"label": "Drame"}, {"label": "Romance"}],
-      "directors": [{"name": "Friedrich Wilhelm Murnau"}],
+      "directors": [
+        {"name": "Friedrich Wilhelm Murnau", "person_id": 942,
+         "url": "/contact/Friedrich_Wilhelm_Murnau/942"}
+      ],
       "medias": {"picture": "https://media.senscritique.com/..."},
       "stats": {"ratingCount": 9182}
     }

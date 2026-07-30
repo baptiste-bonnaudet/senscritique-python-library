@@ -303,13 +303,13 @@ query WorkDetails($id: Int!, $seasonsLimit: Int) {
     dateRelease
     frenchReleaseDate
     genresInfos { label }
-    directors { name }
-    creators { name }
-    authors { name }
-    developers { name }
-    artists { name }
-    screenwriters { name }
-    producers { name }
+    directors { name person_id url }
+    creators { name person_id url }
+    authors { name person_id url }
+    developers { name person_id url }
+    artists { name person_id url }
+    screenwriters { name person_id url }
+    producers { name person_id url }
     actors { name role url person_id }
     alternativeTitles
     medias { picture backdrop screenshot }

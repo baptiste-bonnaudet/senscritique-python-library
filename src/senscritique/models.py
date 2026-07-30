@@ -583,7 +583,13 @@ class ShoutSummary(BaseModel):
 
 
 class WorkDetails(BaseModel):
-    """Detailed information about a single work."""
+    """Detailed information about a single work.
+
+    Credits appear twice: ``creators``, ``screenwriters`` and ``producers``
+    are plain names, while ``directed_by``, ``written_by`` and ``produced_by``
+    carry the contact ids :meth:`~senscritique.SensCritique.contact_products`
+    needs to fetch someone else's work.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -604,6 +610,12 @@ class WorkDetails(BaseModel):
     alternative_titles: tuple[str, ...] = ()
     screenwriters: tuple[str, ...] = ()
     producers: tuple[str, ...] = ()
+    # The same people as the three name tuples above, carrying the ids that
+    # `contact_products` needs. Names without an id are dropped here and kept
+    # there, so neither view is a subset of the other by construction.
+    directed_by: tuple[ContactSummary, ...] = ()
+    written_by: tuple[ContactSummary, ...] = ()
+    produced_by: tuple[ContactSummary, ...] = ()
     cast: tuple[CastMember, ...] = ()
     stats: WorkStats | None = None
     rating_histogram: RatingHistogram | None = None

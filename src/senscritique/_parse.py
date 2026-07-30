@@ -204,6 +204,24 @@ def _names(payload: dict[str, Any], *keys: str) -> tuple[str, ...]:
     return ()
 
 
+def _people(payload: dict[str, Any], *keys: str) -> tuple[ContactSummary, ...]:
+    """Collect identified contacts from the first non-empty of ``keys``.
+
+    Mirrors :func:`_names`, but keeps only the entries the API gave an id to,
+    since an id is the whole point of this view: without one, a name cannot be
+    followed to the rest of that person's work.
+    """
+    for key in keys:
+        contacts = payload.get(key)
+        if contacts:
+            return tuple(
+                ContactSummary(id=c["person_id"], name=c["name"], url=c.get("url"))
+                for c in contacts
+                if isinstance(c, dict) and c.get("name") and c.get("person_id")
+            )
+    return ()
+
+
 def _histogram(payload: dict[str, Any]) -> RatingHistogram | None:
     split = (payload.get("statsDetails") or {}).get("split") or {}
     counts = tuple(split.get(f"rating{n}") or 0 for n in range(1, 11))
@@ -333,6 +351,11 @@ def parse_work_details(payload: dict[str, Any]) -> WorkDetails:
             ),
             screenwriters=_names(payload, "screenwriters"),
             producers=_names(payload, "producers"),
+            directed_by=_people(
+                payload, "directors", "creators", "authors", "developers", "artists"
+            ),
+            written_by=_people(payload, "screenwriters"),
+            produced_by=_people(payload, "producers"),
             cast=_cast(payload),
             stats=WorkStats(
                 current_count=stats.get("currentCount"),

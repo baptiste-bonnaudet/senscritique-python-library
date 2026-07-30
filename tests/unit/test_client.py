@@ -73,10 +73,7 @@ async def test_collection_strict_raises(load_fixture: Any) -> None:
     ]
     async with make_client() as sc:
         with pytest.raises(ParseError):
-            _ = [
-                item
-                async for item in sc.collection("vsv", strict=True, page_size=2)
-            ]
+            _ = [item async for item in sc.collection("vsv", strict=True, page_size=2)]
 
 
 @respx.mock
@@ -207,9 +204,7 @@ async def test_search(load_fixture: Any) -> None:
     ]
     assert all(w.universe is Universe.MOVIE for w in results)
     variables = graphql_variables(route.calls[0].request)
-    assert variables["filters"] == [
-        {"identifier": "universe", "termValues": ["movie"]}
-    ]
+    assert variables["filters"] == [{"identifier": "universe", "termValues": ["movie"]}]
 
 
 @respx.mock
@@ -271,6 +266,9 @@ async def test_work_details(load_fixture: Any) -> None:
     assert details.year == 1928
     assert details.universe is Universe.MOVIE
     assert details.creators == ("Friedrich Wilhelm Murnau",)
+    # This payload names him without an id, which the identified view drops
+    # rather than inventing one.
+    assert details.directed_by == ()
     assert details.genres == ("Drame", "Romance", "Muet")
     assert details.duration_seconds == 5640
     assert details.release_date == datetime.date(1927, 11, 4)
@@ -295,6 +293,13 @@ async def test_work_details_full(load_fixture: Any) -> None:
     assert details.alternative_titles == ("Dune 2",)
     assert details.screenwriters == ("Denis Villeneuve", "Jon Spaihts")
     assert details.producers == ("Denis Villeneuve", "Thomas Tull")
+    assert [(p.id, p.name) for p in details.directed_by] == [
+        (42786, "Denis Villeneuve")
+    ]
+    assert details.directed_by[0].url == "/contact/Denis_Villeneuve/42786"
+    assert [p.id for p in details.written_by] == [42786, 498431]
+    # Thomas Tull carries no id in the payload, so he stays a name only.
+    assert [p.name for p in details.produced_by] == ["Denis Villeneuve"]
     assert [c.name for c in details.cast] == [
         "Timothée Chalamet",
         "Zendaya",
@@ -649,10 +654,7 @@ async def test_products_by_release_without_year(load_fixture: Any) -> None:
     route = respx.post(GRAPHQL_URL)
     route.respond(json=load_fixture("products_by_release.json"))
     async with make_client() as sc:
-        works = [
-            work
-            async for work in sc.products_by_release("book", page_size=3)
-        ]
+        works = [work async for work in sc.products_by_release("book", page_size=3)]
     assert len(works) == 3
     variables = graphql_variables(route.calls[0].request)
     assert variables["universe"] == "book"
@@ -665,9 +667,7 @@ async def test_products_by_month_stops_on_short_page(load_fixture: Any) -> None:
     route = respx.post(GRAPHQL_URL)
     route.respond(json=load_fixture("products_by_month.json"))
     async with make_client() as sc:
-        works = [
-            work async for work in sc.products_by_month(2026, 6, page_size=5)
-        ]
+        works = [work async for work in sc.products_by_month(2026, 6, page_size=5)]
     # The bare product list carries no total: a short page ends the walk.
     assert len(route.calls) == 1
     assert len(works) == 3
@@ -687,9 +687,7 @@ async def test_release_listings_mirror_iterator_and_collector(
     ]
     async with make_client() as sc:
         month = await sc.products_by_month_all(2026, 6, "tvShow", page_size=5)
-        week = [
-            work async for work in sc.products_by_day(2026, 6, 3, page_size=5)
-        ]
+        week = [work async for work in sc.products_by_day(2026, 6, 3, page_size=5)]
     assert len(month.items) == 3
     assert len(week) == 3
     assert graphql_variables(route.calls[0].request)["universe"] == "tvShow"
@@ -749,9 +747,7 @@ async def test_group_products_walks_full_pages(load_fixture: Any) -> None:
         httpx.Response(200, json={"data": {"groupProducts": {"items": []}}}),
     ]
     async with make_client() as sc:
-        works = [
-            work async for work in sc.group_products(260, page_size=3)
-        ]
+        works = [work async for work in sc.group_products(260, page_size=3)]
     # A full page asks for the next one; the empty page ends the walk.
     assert len(route.calls) == 2
     assert [w.id for w in works] == [73299785]
