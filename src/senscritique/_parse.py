@@ -70,12 +70,23 @@ def coerce_universe(value: Universe | str) -> Universe:
 
 
 def parse_date(value: Any) -> datetime.date | None:
-    """ISO date or datetime string to date; None stays None."""
+    """ISO date or datetime string to date; None stays None.
+
+    SensCritique zero-fills the components it does not know, so a book whose
+    release day and month are unrecorded comes back as ``"1970-00-00"``
+    (verified live 2026-07 on the Dune novel). That is not a calendar date, so
+    it parses to None rather than raising; the year, where it matters, is
+    carried by a separate field.
+    """
     if value is None:
         return None
     if isinstance(value, str) and len(value) >= 10:
+        head = value[:10]
+        parts = head.split("-")
+        if len(parts) == 3 and "00" in parts[1:]:
+            return None
         try:
-            return datetime.date.fromisoformat(value[:10])
+            return datetime.date.fromisoformat(head)
         except ValueError:
             pass
     raise ParseError(f"unparseable date: {value!r}", payload=value)

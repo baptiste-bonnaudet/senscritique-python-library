@@ -52,6 +52,13 @@ def test_parse_date() -> None:
         parse_date("not a date")
 
 
+def test_parse_date_zero_filled_components_are_unknown() -> None:
+    # SensCritique writes the components it does not know as zeros.
+    assert parse_date("1970-00-00") is None
+    assert parse_date("1965-06-00") is None
+    assert parse_date("1970-00-00T00:00:00Z") is None
+
+
 def test_parse_datetime() -> None:
     assert parse_datetime(None) is None
     parsed = parse_datetime("2022-05-05T16:10:33.000Z")
