@@ -193,8 +193,7 @@ class AsyncTransport:
             )
         if not response.is_success:
             raise TransportError(
-                f"GraphQL POST for {operation} failed with HTTP "
-                f"{response.status_code}",
+                f"GraphQL POST for {operation} failed with HTTP {response.status_code}",
                 status_code=response.status_code,
             )
         data = body.get("data")
@@ -258,8 +257,7 @@ class AsyncTransport:
             if attempt >= self._retry.max_retries:
                 if response is not None and response.status_code == 429:
                     raise RateLimitedError(
-                        f"{method} {url} still rate limited after "
-                        f"{attempt} retries",
+                        f"{method} {url} still rate limited after {attempt} retries",
                         retry_after=self._retry_after(response),
                     )
                 if response is not None:

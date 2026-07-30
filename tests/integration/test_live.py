@@ -243,9 +243,7 @@ async def test_products_by_month_and_day(client: SensCritique) -> None:
 
 async def test_group_products(client: SensCritique) -> None:
     works = []
-    async for work in client.group_products(
-        FRANCHISE_ID, Universe.MOVIE, page_size=3
-    ):
+    async for work in client.group_products(FRANCHISE_ID, Universe.MOVIE, page_size=3):
         works.append(work)
         if len(works) >= 3:
             break
