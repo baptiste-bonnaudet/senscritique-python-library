@@ -73,6 +73,7 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "integration: marks tests as integration tests (hit the live SensCritique API)",
+    "auth: marks the authenticated live tests (writes to a real profile; requires SENSCRITIQUE_EMAIL/SENSCRITIQUE_PASSWORD)",
 ]
 
 [tool.coverage.run]

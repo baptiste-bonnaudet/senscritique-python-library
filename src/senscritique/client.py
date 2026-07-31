@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Sequence
-from typing import Any
+from typing import Any, Self
 
 import httpx
 
@@ -141,7 +141,7 @@ class SensCritique:
                 rate_limit=rate_limit, retry=retry, timeout=timeout, **kwargs
             )
 
-    async def __aenter__(self) -> SensCritique:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, *exc_info: object) -> None:

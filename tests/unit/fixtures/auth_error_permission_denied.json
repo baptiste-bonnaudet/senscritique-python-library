@@ -1,0 +1,31 @@
+{
+  "errors": [
+    {
+      "message": "Cannot get all items of list 2954484, user 2499911 is not the author.",
+      "locations": [
+        {
+          "line": 3,
+          "column": 3
+        }
+      ],
+      "path": [
+        "listFullItemsMinimal"
+      ],
+      "extensions": {
+        "extra": "{}",
+        "code": "list/permission-denied",
+        "stacktrace": [
+          "GraphQLError: Cannot get all items of list 2954484, user 2499911 is not the author.",
+          "    at new BaseException (/app/dist/core/shared/exception/base.js:6:9)",
+          "    at new PermissionDenied (/app/dist/list/web/exception/list-permission-denied.js:10:9)",
+          "    at Object.isCurrentUserListOwner (/app/dist/list/web/helper/list-validator.js:51:19)",
+          "    at Object.listFullItemsMinimal (/app/dist/list/web/resolver/user-list-product-resolver.js:31:38)",
+          "    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)"
+        ]
+      }
+    }
+  ],
+  "data": {
+    "listFullItemsMinimal": null
+  }
+}

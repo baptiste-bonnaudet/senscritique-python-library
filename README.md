@@ -96,6 +96,65 @@ with SensCritiqueSync() as sc:
 The GraphQL contracts behind each operation are documented in
 [docs/api/](docs/api/README.md).
 
+## Authenticated client
+
+`AuthenticatedSensCritique` subclasses `SensCritique` and adds login plus a
+narrow set of write operations: rating, wishing, marking done, setting the
+done date, recommending, setting current, and liking people. It is an
+opt-in import; nothing about it changes the client above.
+
+```python
+import asyncio
+from senscritique import AuthenticatedSensCritique
+
+async def main() -> None:
+    async with AuthenticatedSensCritique() as sc:
+        await sc.login("user@example.com", "hunter2")
+        await sc.rate(451178, 8)  # also marks the work done
+        await sc.wish(498012)
+        me = await sc.me()
+        print(me.username, me.email_validated)
+
+asyncio.run(main())
+```
+
+Credentials are held in memory only, for the life of the process, never on
+disk and never logged, solely so the client can transparently re-login once
+if the server reports the session expired. Construct with a previously
+obtained `Session` (e.g. restored from your own storage) to skip `login()`
+entirely; a client built that way holds no credentials, so an expired
+session raises instead of retrying.
+
+The write surface is deliberately narrow: the collection family plus liking
+people. No reviews, no lists, no shouts, no follows. See
+[docs/adr/0001-authenticated-writes.md](docs/adr/0001-authenticated-writes.md)
+for why, and [docs/api/auth.md](docs/api/auth.md) for the full contract.
+
+| Method                          | Returns                        |
+| -------------------------------- | ------------------------------- |
+| `login(email, password)`         | `Session`                       |
+| `me()`                            | `AuthenticatedUser`              |
+| `rate(work, rating)`              | `None`                           |
+| `unrate(work)`                    | `None`                           |
+| `wish(work)`                      | `None`                           |
+| `unwish(work)`                    | `None`                           |
+| `mark_done(work)`                 | `bool`                           |
+| `unmark_done(work)`               | `bool`                           |
+| `set_date_done(work, date)`       | `None`                           |
+| `recommend(work)`                 | `None`                           |
+| `unrecommend(work)`               | `None`                           |
+| `set_current(work)`               | `None`                           |
+| `remove_current(work)`            | `None`                           |
+| `like_person(person)`             | `None`                           |
+| `unlike_person(person)`           | `None`                           |
+| `versus(username, universe)`      | `Versus`                         |
+| `list_items_minimal(list_)`       | `tuple[ListItemMinimal, ...]`    |
+| `discover_products(...)`          | `Discovery` (adds `wished`/`recommended` slots) |
+
+The default `SensCritique` client documented above remains read-only and
+credential-free: this addition changes nothing about its behavior and adds
+no credential handling to it.
+
 ## Development
 
 ```bash

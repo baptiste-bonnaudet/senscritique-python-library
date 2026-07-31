@@ -14,6 +14,7 @@ from pydantic import ValidationError
 
 from .errors import ParseError
 from .models import (
+    AuthenticatedUser,
     AutocompleteHit,
     CastMember,
     CollectionAction,
@@ -25,6 +26,7 @@ from .models import (
     Franchise,
     Genre,
     ListItem,
+    ListItemMinimal,
     ListSearchHit,
     ListSummary,
     PollSearchHit,
@@ -33,6 +35,7 @@ from .models import (
     RatingHistogram,
     Review,
     SeasonSummary,
+    Session,
     ShoutSummary,
     StreamingProvider,
     Universe,
@@ -40,6 +43,7 @@ from .models import (
     UserProfile,
     UserSearchHit,
     UserStats,
+    Versus,
     VodOffer,
     WorkDetails,
     WorkStats,
@@ -647,13 +651,17 @@ def _discovery_pick(payload: Any) -> DiscoveryPick | None:
 def parse_discovery(payload: dict[str, Any]) -> Discovery:
     """A ``discoverProducts`` payload into a :class:`Discovery`.
 
-    Only the two public slots are read; the wish and recommendation slots
-    need a session and are always null.
+    ``wishedProduct``/``recommendedProduct`` are only present when the query
+    was made with a session (see
+    :meth:`~senscritique.AuthenticatedSensCritique.discover_products`);
+    otherwise those keys are absent and the slots stay ``None``.
     """
     try:
         return Discovery(
             fresh=_discovery_pick(payload.get("freshProduct")),
             popular=_discovery_pick(payload.get("popularProduct")),
+            wished=_discovery_pick(payload.get("wishedProduct")),
+            recommended=_discovery_pick(payload.get("recommendedProduct")),
         )
     except (TypeError, ValidationError) as exc:
         raise ParseError(
@@ -740,6 +748,109 @@ def parse_contact_search_hit(payload: dict[str, Any]) -> ContactSearchHit:
     except (KeyError, TypeError, ValidationError) as exc:
         raise ParseError(
             f"invalid contact search payload: {exc}", payload=_snippet(payload)
+        ) from exc
+
+
+def parse_session(payload: dict[str, Any]) -> Session:
+    """A ``signInWithEmailAndPassword`` payload into a :class:`Session`.
+
+    ``dateExpiration`` comes back space-separated with no timezone marker
+    (``"2026-09-19 01:27:55"``); when it fails to parse, ``expires_at`` stays
+    ``None`` rather than guessing.
+    """
+    try:
+        cookie = payload.get("userCookie") or {}
+        me = payload.get("me") or {}
+        token = cookie.get("cookieRef")
+        user_id = cookie.get("userId") or me.get("id")
+        username = me.get("username")
+        if not token or user_id is None or not username:
+            raise KeyError("missing token, userId, or username")
+        expires_at = None
+        raw_expiration = cookie.get("dateExpiration")
+        if raw_expiration is not None:
+            try:
+                expires_at = parse_datetime(raw_expiration)
+            except ParseError:
+                expires_at = None
+        return Session(
+            token=token,
+            user_id=user_id,
+            username=username,
+            expires_at=expires_at,
+        )
+    except (KeyError, TypeError, ValidationError) as exc:
+        raise ParseError(
+            f"invalid session payload: {exc}", payload=_snippet(payload)
+        ) from exc
+
+
+def parse_authenticated_user(payload: dict[str, Any]) -> AuthenticatedUser:
+    """A ``me`` node into an :class:`AuthenticatedUser`."""
+    try:
+        medias = payload.get("medias") or {}
+        return AuthenticatedUser(
+            id=payload["id"],
+            username=payload["username"],
+            name=payload.get("name"),
+            display_name=payload.get("displayed_name"),
+            email=payload.get("email"),
+            email_validated=bool(payload.get("validEmail", False)),
+            has_password=bool(payload.get("hasPassword", False)),
+            date_created=parse_datetime(payload.get("dateCreation")),
+            avatar_url=medias.get("avatar"),
+        )
+    except (KeyError, TypeError, ValidationError) as exc:
+        raise ParseError(
+            f"invalid authenticated user payload: {exc}", payload=_snippet(payload)
+        ) from exc
+
+
+def parse_list_item_minimal(payload: dict[str, Any]) -> ListItemMinimal:
+    """One ``listFullItemsMinimal`` entry into a :class:`ListItemMinimal`."""
+    try:
+        return ListItemMinimal(
+            id=payload["id"],
+            position=payload.get("position"),
+            title=payload.get("title"),
+            name=payload.get("name"),
+        )
+    except (KeyError, TypeError, ValidationError) as exc:
+        raise ParseError(
+            f"invalid list item minimal payload: {exc}", payload=_snippet(payload)
+        ) from exc
+
+
+def _versus_works(payload: dict[str, Any], key: str) -> tuple[WorkSummary, ...]:
+    # Auxiliary data: unparseable entries (e.g. unmapped universes) are
+    # dropped rather than failing the whole comparison, like `_similar`.
+    works = []
+    for item in payload.get(key) or []:
+        try:
+            works.append(parse_work_summary(item))
+        except ParseError:
+            continue
+    return tuple(works)
+
+
+def parse_versus(payload: dict[str, Any]) -> Versus:
+    """A ``versus`` payload into a :class:`Versus`."""
+    try:
+        user = payload.get("user") or {}
+        return Versus(
+            user_id=user["id"],
+            username=user["username"],
+            name=user.get("name"),
+            perfect_match=_versus_works(payload, "perfectMatch"),
+            difference=_versus_works(payload, "difference"),
+            they_like=_versus_works(payload, "heLikes"),
+            wishes=_versus_works(payload, "wishes"),
+            alone=_versus_works(payload, "alone"),
+            solo=_versus_works(payload, "solo"),
+        )
+    except (KeyError, TypeError, ValidationError) as exc:
+        raise ParseError(
+            f"invalid versus payload: {exc}", payload=_snippet(payload)
         ) from exc
 
 

@@ -9,15 +9,18 @@ REPL; async consumers (e.g. the MCP server) should use
 from __future__ import annotations
 
 import asyncio
+import datetime
 import threading
 from collections.abc import AsyncIterator, Coroutine, Iterator, Sequence
-from typing import Any, TypeVar
+from typing import Any, Self, TypeVar
 
 import httpx
 
 from ._transport import RateLimit, RetryConfig
+from .auth import AuthenticatedSensCritique
 from .client import DEFAULT_PAGE_SIZE, SensCritique
 from .models import (
+    AuthenticatedUser,
     AutocompleteHit,
     BulkResult,
     CollectionAction,
@@ -32,6 +35,7 @@ from .models import (
     GenreSort,
     GroupSort,
     ListItem,
+    ListItemMinimal,
     ListSearchHit,
     ListSummary,
     PollSearchHit,
@@ -40,6 +44,7 @@ from .models import (
     Review,
     ReviewFilter,
     ReviewSort,
+    Session,
     ShoutSort,
     ShoutSummary,
     StreamingProvider,
@@ -49,6 +54,7 @@ from .models import (
     UserCollectionItem,
     UserProfile,
     UserSearchHit,
+    Versus,
     WorkDetails,
     WorkSummary,
 )
@@ -131,7 +137,7 @@ class SensCritiqueSync:
             except StopAsyncIteration:
                 return
 
-    def __enter__(self) -> SensCritiqueSync:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -886,3 +892,207 @@ class SensCritiqueSync:
                 query, limit=limit, offset=offset, strict=strict
             )
         )
+
+
+class AuthenticatedSensCritiqueSync(SensCritiqueSync):
+    """Blocking wrapper around :class:`~senscritique.auth.AuthenticatedSensCritique`.
+
+    Subclasses :class:`SensCritiqueSync` exactly the way
+    :class:`~senscritique.auth.AuthenticatedSensCritique` subclasses
+    :class:`~senscritique.client.SensCritique`: every inherited read method
+    keeps working unchanged, and this adds session handling plus the write
+    operations (rate, wish, mark done, recommend, set current) and liking
+    people. Same private-event-loop pattern as the base facade; only the
+    return types differ from the async client, where they do.
+
+    Construct either with ``session=`` (a previously obtained :class:`Session`,
+    e.g. restored from storage) or with no session and call :meth:`login`
+    afterwards::
+
+        with AuthenticatedSensCritiqueSync() as sc:
+            sc.login("user@example.com", "hunter2")
+            sc.rate(451178, 8)
+    """
+
+    def __init__(
+        self,
+        *,
+        session: Session | None = None,
+        user_agent: str | None = None,
+        rate_limit: RateLimit | None = None,
+        retry: RetryConfig | None = None,
+        timeout: httpx.Timeout | None = None,
+    ) -> None:
+        """Start the private event loop thread and build the authenticated client.
+
+        Takes the same tuning as :class:`SensCritiqueSync`
+        (``user_agent``, ``rate_limit``, ``retry``, ``timeout``), plus
+        ``session=`` to restore a previously obtained :class:`Session`
+        instead of calling :meth:`login` afterwards.
+        """
+        self._loop = asyncio.new_event_loop()
+        self._thread = threading.Thread(
+            target=self._loop.run_forever,
+            name="senscritique-auth-sync",
+            daemon=True,
+        )
+        self._thread.start()
+        # The transport's httpx client must be created on the loop thread so
+        # its async primitives bind to the right event loop.
+        self._client: AuthenticatedSensCritique = self._call(
+            self._make_authenticated_client(
+                session=session,
+                user_agent=user_agent,
+                rate_limit=rate_limit,
+                retry=retry,
+                timeout=timeout,
+            )
+        )
+
+    @staticmethod
+    async def _make_authenticated_client(**kwargs: Any) -> AuthenticatedSensCritique:
+        return AuthenticatedSensCritique(**kwargs)
+
+    @property
+    def session(self) -> Session | None:
+        """The current session, or ``None`` before :meth:`login`."""
+        return self._client.session
+
+    # -- session ----------------------------------------------------------
+
+    def login(self, email: str, password: str) -> Session:
+        """Authenticate and start a session.
+
+        Posts the password exactly once per call. Stores the resulting
+        :class:`Session`, sets it as the transport's auth token, and keeps
+        the credentials in memory so the client can transparently re-login
+        once if a later call reports the session expired. Raises
+        :class:`~senscritique.errors.InvalidCredentialsError` for a rejected
+        login and :class:`~senscritique.errors.EmailNotValidatedError` if the
+        account's email is unvalidated; neither is retried.
+        """
+        return self._call(self._client.login(email, password))
+
+    def logout(self) -> None:
+        """Clear the auth token, the session, and the stored credentials."""
+        self._call(self._client.logout())
+
+    # -- reads ----------------------------------------------------------
+
+    def me(self) -> AuthenticatedUser:
+        """Fetch the authenticated account's own profile."""
+        return self._call(self._client.me())
+
+    def versus(
+        self, username: str, universe: Universe | str = Universe.MOVIE
+    ) -> Versus:
+        """Compare the authenticated user's tastes against another user's.
+
+        Only ``perfect_match`` (works both users rated the same) has
+        verified population semantics; see :class:`Versus`.
+        """
+        return self._call(self._client.versus(username, universe))
+
+    def list_items_minimal(self, list_: int | str) -> tuple[ListItemMinimal, ...]:
+        """Fetch a list's items in the minimal, author-only shape.
+
+        Author-only: someone else's list, even a public one, raises
+        :class:`~senscritique.errors.PermissionDeniedError` (verified live).
+        """
+        return self._call(self._client.list_items_minimal(list_))
+
+    def discover_products(
+        self,
+        universe: Universe | str = Universe.MOVIE,
+        *,
+        mood: DiscoveryMood | str | None = None,
+        type: DiscoveryType | str | None = None,
+        excluded_ids: Sequence[int] | None = None,
+        hide_seen: bool | None = None,
+    ) -> Discovery:
+        """Draw personalized suggestions from the discovery roulette.
+
+        Extends :meth:`SensCritiqueSync.discover_products` with two slots
+        that need a session: ``wished`` (which additionally needs a
+        non-empty wishlist to populate, verified live) and ``recommended``.
+        Pass ``hide_seen=True`` to exclude works already marked done.
+        """
+        return self._call(
+            self._client.discover_products(
+                universe,
+                mood=mood,
+                type=type,
+                excluded_ids=excluded_ids,
+                hide_seen=hide_seen,
+            )
+        )
+
+    # -- writes: ratings and collection -----------------------------------
+
+    def rate(self, work: int | str, rating: int) -> None:
+        """Rate a work 1..10.
+
+        Also marks the work done (verified live: rating flips ``isDone``
+        true). Raises :class:`ValueError` for a rating outside 1..10, before
+        any request is sent.
+        """
+        self._call(self._client.rate(work, rating))
+
+    def unrate(self, work: int | str) -> None:
+        """Remove a work's rating.
+
+        Does not undo the "done" mark that rating set; call
+        :meth:`unmark_done` too if you also want that reverted.
+        """
+        self._call(self._client.unrate(work))
+
+    def wish(self, work: int | str) -> None:
+        """Add a work to the wishlist."""
+        self._call(self._client.wish(work))
+
+    def unwish(self, work: int | str) -> None:
+        """Remove a work from the wishlist."""
+        self._call(self._client.unwish(work))
+
+    def mark_done(self, work: int | str) -> bool:
+        """Mark a work done. Returns the API's ``success`` flag."""
+        return self._call(self._client.mark_done(work))
+
+    def unmark_done(self, work: int | str) -> bool:
+        """Unmark a work done. Returns the API's ``success`` flag."""
+        return self._call(self._client.unmark_done(work))
+
+    def set_date_done(self, work: int | str, date: datetime.date) -> None:
+        """Set the date a work was marked done.
+
+        ``date`` is sent as ``YYYY-MM-DD`` and interpreted by the API in
+        Europe/Paris (verified live: ``2026-07-30`` reads back as
+        ``2026-07-29T22:00:00.000Z``); the library does not correct for this.
+        """
+        self._call(self._client.set_date_done(work, date))
+
+    def recommend(self, work: int | str) -> None:
+        """Recommend a work."""
+        self._call(self._client.recommend(work))
+
+    def unrecommend(self, work: int | str) -> None:
+        """Remove a recommendation from a work."""
+        self._call(self._client.unrecommend(work))
+
+    def set_current(self, work: int | str) -> None:
+        """Mark a work as currently in progress."""
+        self._call(self._client.set_current(work))
+
+    def remove_current(self, work: int | str) -> None:
+        """Unmark a work as currently in progress."""
+        self._call(self._client.remove_current(work))
+
+    # -- writes: people -----------------------------------------------------
+
+    def like_person(self, person: int | str) -> None:
+        """Like a person (or company/group)."""
+        self._call(self._client.like_person(person))
+
+    def unlike_person(self, person: int | str) -> None:
+        """Remove a like from a person (or company/group)."""
+        self._call(self._client.unlike_person(person))

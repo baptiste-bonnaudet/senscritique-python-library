@@ -10,7 +10,7 @@ Async Python client library for SensCritique (senscritique.com), built on its Gr
 
 ## Non-negotiable design rules
 
-- Read-only, zero credential handling. Structure the client so auth can be added later without a rewrite.
+- The default `SensCritique` client stays read-only and credential-free. Authenticated writes live only in the opt-in `AuthenticatedSensCritique` subclass (see `docs/adr/0001-authenticated-writes.md`). Neither client reads credentials from an environment variable or disk, neither persists a session to disk, and neither logs a token. Future sessions read this file first: do not revert authenticated writes back into `SensCritique`, and do not add credential handling to the default client.
 - Pure stateless client: no persistence, no cache layers. Tracker requirements get logged in `../movie-critic/TRACKER_REQUIREMENTS.md`, not implemented here.
 - Async core (httpx.AsyncClient), thin sync facade. Pydantic v2 models at the boundary.
 - GraphQL variables passed as JSON values (`json=` body), never string-interpolated into query text.

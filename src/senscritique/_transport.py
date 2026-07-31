@@ -137,6 +137,16 @@ class AsyncTransport:
             },
             follow_redirects=True,
         )
+        self._auth_token: str | None = None
+
+    def set_auth_token(self, token: str | None) -> None:
+        """Set or clear the ``authorization`` header sent with every request.
+
+        ``token`` is sent verbatim (the raw session ``cookieRef``, no
+        ``Bearer`` prefix). Pass ``None`` to clear it. The token itself is
+        never logged.
+        """
+        self._auth_token = token
 
     async def __aenter__(self) -> AsyncTransport:
         return self
@@ -222,6 +232,8 @@ class AsyncTransport:
         headers: dict[str, str] = {}
         if accept is not None:
             headers["Accept"] = accept
+        if self._auth_token is not None:
+            headers["authorization"] = self._auth_token
         attempt = 0
         while True:
             await self._bucket.acquire()
