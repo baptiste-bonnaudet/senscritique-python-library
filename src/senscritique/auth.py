@@ -153,7 +153,8 @@ class AuthenticatedSensCritique(SensCritique):
         self._login_generation = 0
         self._relogin_lock = asyncio.Lock()
         self._relogin_pending = 0
-        self._relogin_failure: AuthenticationError | None = None
+        self._relogin_failure: tuple[type[AuthenticationError], str, list[Any]] | None
+        self._relogin_failure = None
         if session is not None:
             self._transport.set_auth_token(session.token)
 
@@ -205,14 +206,16 @@ class AuthenticatedSensCritique(SensCritique):
                 if self._login_generation != expired_generation:
                     return True
                 if self._relogin_failure is not None:
-                    raise self._relogin_failure
+                    kind, message, errors = self._relogin_failure
+                    raise kind(message, errors=errors)
                 logger.info(
                     "session expired, re-logging in", extra={"operation": operation}
                 )
                 try:
                     await self._sign_in(self._email, self._password)
                 except AuthenticationError as exc:
-                    self._relogin_failure = exc
+                    # Kept as plain data: the exception's frames hold the password.
+                    self._relogin_failure = (type(exc), str(exc), exc.errors)
                     raise
                 return True
         finally:
@@ -258,8 +261,7 @@ class AuthenticatedSensCritique(SensCritique):
         except ParseError as exc:
             failure = str(exc)
         if failure is not None:
-            # Raised outside the except block so the response, which may carry
-            # the token, is neither the payload nor a chained context.
+            # Outside the except: no chained context, the response may hold the token.
             raise ParseError(failure)
         self._session = session
         self._email = email
