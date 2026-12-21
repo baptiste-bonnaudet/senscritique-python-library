@@ -14,7 +14,7 @@ gets exactly the client that existed before this decision.
 
 ## Why
 
-The write surface is small (thirteen mutations, three extra reads) and reuses
+The write surface is small (thirteen mutations, four extra reads) and reuses
 almost everything the base client already has: transport, retry, parsing
 helpers, and most of the models. A subclass costs one new module built on top
 of that; it does not disturb the read path at all.
@@ -34,34 +34,32 @@ We considered and rejected four other shapes:
   Whether a client is read-only would become a runtime question instead of a
   type-level one, which is a bad property for anyone auditing for read-only
   usage.
-- **An experimental-only module.** Early prototyping happened in
-  `src/senscritique/experimental/`, and shipping the write surface under that
-  label was tempting: it would have signalled "use with caution" without
+- **An experimental-only module.** An earlier prototype lived under an
+  experimental label, and shipping the write surface that way was tempting: it would have signalled "use with caution" without
   committing to full docstring and test guarantees. But every mutation and
   read here was verified live against the real API before it shipped, so it
-  does not need an experimental disclaimer, it needs the same guarantees as
-  the rest of the library. `src/senscritique/experimental/` is deleted as
-  part of this change.
+  gets the same guarantees as the rest of the library.
 - **Token-only, no password path.** Verified live behavior shows a session
-  expires in roughly fifty days and that a definitive credential rejection is
-  distinguishable, server-side, from a transient expiry. A token-only client
+  expires in roughly fifty days, with the code `auth/unauthenticated-user`.
+  The library treats any other `auth/` code as a definitive rejection; the
+  exact code for a bad password is unconfirmed. A token-only client
   would push re-authentication onto every caller by hand, which is exactly
   the failure mode `AuthenticatedSensCritique` exists to remove for the
   tracker and MCP use cases. `login()` is required so the client can
-  transparently re-login once when the server reports the session expired.
+  re-log in once when the server reports the session expired.
 
 ## Consequences
 
 The default `SensCritique` client remains read-only and credential-free,
 exactly as before; that half of the original design rule holds unchanged.
 What no longer holds is the claim that the *library* is read-only: only the
-default client is. Any doc, slide, or comment that says "this library is
+default client is. Any doc or comment that says "this library is
 read-only" is now wrong; "the default client is read-only" is the accurate
 version.
 
 `AuthenticatedSensCritique` keeps the caller's email and password in memory
 for the life of the process (never on disk, never logged) so it can
-transparently re-login once if the server reports the session expired. That
+re-log in once if the server reports the session expired. That
 is a real credential-retention decision, not an implementation detail: a
 process holding this client is a process holding a SensCritique password in
 memory for as long as it runs. A client constructed from a bare `Session`

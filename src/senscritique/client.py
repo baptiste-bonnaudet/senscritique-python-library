@@ -119,7 +119,8 @@ class SensCritique:
 
     Rate limiting (1 request / 2.5 s) and retries are on by default; pass
     ``rate_limit=RateLimit(min_interval=0)`` to disable, or custom configs to
-    tune. No credentials are handled anywhere (auth may be added later).
+    tune. This client handles no credentials; see ``AuthenticatedSensCritique`` for the
+    opt-in read-write client.
     """
 
     def __init__(

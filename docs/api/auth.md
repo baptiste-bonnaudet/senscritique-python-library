@@ -70,9 +70,8 @@ returns is unconfirmed.
 
 ## Writes
 
-All verified live; all reversible (each has a paired undo, except
-`setProductDateDone`, `productRecommend`/`productUnrecommend`, and the
-current-item pair, which are already their own undo).
+All verified live. Every write has a paired undo mutation except
+`setProductDateDone`, which has none: set it again to change the date.
 
 | Mutation | Signature | Returns | Client method |
 | --- | --- | --- | --- |

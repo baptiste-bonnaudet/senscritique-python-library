@@ -82,5 +82,5 @@ live-verified mapping is recorded in the repo `ROADMAP.md`.
   `searchContactExplorer`
 - [auth.md](auth.md): login, session, and the write mutations behind
   `AuthenticatedSensCritique` (`signInWithEmailAndPassword`, the collection
-  write mutations, `contactLike`/`contactUnlike`), plus the three reads auth
-  unblocks (`me`, `versus`, `listFullItemsMinimal`)
+  write mutations, `contactLike`/`contactUnlike`), plus the four reads auth
+  unblocks (`me`, `versus`, `listFullItemsMinimal`, `discoverProducts`)

@@ -1,8 +1,9 @@
 # senscritique-python-library
 
 Async Python client library for [SensCritique](https://www.senscritique.com),
-built on its public GraphQL API. Read-only: collections, search, work
-details, topcharts, and reviews. No credentials, no scraping, no persistence.
+built on its public GraphQL API. The default client is read-only (collections,
+search, work details, topcharts, reviews) and needs no credentials; an opt-in
+authenticated client adds writes. No scraping, no persistence.
 
 Movies and TV shows are the primary targets; books are supported to prove the
 design is not movie-shaped. Full seven-universe support is the eventual goal.
@@ -61,8 +62,8 @@ with SensCritiqueSync() as sc:
 
 ## Design principles
 
-- **Read-only, zero credentials.** Structured so auth can be added later
-  without a rewrite.
+- **Read-only, zero credentials by default.** Writes live in the opt-in
+  `AuthenticatedSensCritique` subclass.
 - **Pure stateless client.** Typed Pydantic v2 models at the boundary, no
   cache, no storage.
 - **Async core** (`httpx.AsyncClient`) with a thin sync facade running on a
@@ -154,10 +155,6 @@ for why, and [docs/api/auth.md](docs/api/auth.md) for the full contract.
 | `versus(username, universe)`      | `Versus`                         |
 | `list_items_minimal(list_)`       | `tuple[ListItemMinimal, ...]`    |
 | `discover_products(...)`          | `Discovery` (adds `wished`/`recommended` slots) |
-
-The default `SensCritique` client documented above remains read-only and
-credential-free: this addition changes nothing about its behavior and adds
-no credential handling to it.
 
 ## Development
 
