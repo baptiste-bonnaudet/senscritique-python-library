@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import warnings
 from collections.abc import Sequence
 from typing import Any
 
@@ -457,14 +458,32 @@ class AuthenticatedSensCritique(SensCritique):
             {"productId": work_id},
         )
 
-    # -- writes: people -----------------------------------------------------
+    # -- writes: contacts -----------------------------------------------------
+
+    async def like_contact(self, contact: int | str) -> None:
+        """Like a contact (a person, company or group)."""
+        contact_id = extract_numeric_id(contact, kind="contact")
+        await self._authed("ContactLike", CONTACT_LIKE, {"id": contact_id})
+
+    async def unlike_contact(self, contact: int | str) -> None:
+        """Remove a like from a contact (a person, company or group)."""
+        contact_id = extract_numeric_id(contact, kind="contact")
+        await self._authed("ContactUnlike", CONTACT_UNLIKE, {"id": contact_id})
 
     async def like_person(self, person: int | str) -> None:
-        """Like a person (or company/group)."""
-        person_id = extract_numeric_id(person, kind="contact")
-        await self._authed("ContactLike", CONTACT_LIKE, {"id": person_id})
+        """Deprecated alias of :meth:`like_contact`."""
+        warnings.warn(
+            "like_person() is deprecated, use like_contact()",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        await self.like_contact(person)
 
     async def unlike_person(self, person: int | str) -> None:
-        """Remove a like from a person (or company/group)."""
-        person_id = extract_numeric_id(person, kind="contact")
-        await self._authed("ContactUnlike", CONTACT_UNLIKE, {"id": person_id})
+        """Deprecated alias of :meth:`unlike_contact`."""
+        warnings.warn(
+            "unlike_person() is deprecated, use unlike_contact()",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        await self.unlike_contact(person)

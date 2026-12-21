@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import threading
+import warnings
 from collections.abc import AsyncIterator, Coroutine, Iterator, Sequence
 from typing import Any, Self, TypeVar
 
@@ -1088,12 +1089,30 @@ class AuthenticatedSensCritiqueSync(SensCritiqueSync):
         """Unmark a work as currently in progress."""
         self._call(self._client.remove_current(work))
 
-    # -- writes: people -----------------------------------------------------
+    # -- writes: contacts -----------------------------------------------------
+
+    def like_contact(self, contact: int | str) -> None:
+        """Like a contact (a person, company or group)."""
+        self._call(self._client.like_contact(contact))
+
+    def unlike_contact(self, contact: int | str) -> None:
+        """Remove a like from a contact (a person, company or group)."""
+        self._call(self._client.unlike_contact(contact))
 
     def like_person(self, person: int | str) -> None:
-        """Like a person (or company/group)."""
-        self._call(self._client.like_person(person))
+        """Deprecated alias of :meth:`like_contact`."""
+        warnings.warn(
+            "like_person() is deprecated, use like_contact()",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self.like_contact(person)
 
     def unlike_person(self, person: int | str) -> None:
-        """Remove a like from a person (or company/group)."""
-        self._call(self._client.unlike_person(person))
+        """Deprecated alias of :meth:`unlike_contact`."""
+        warnings.warn(
+            "unlike_person() is deprecated, use unlike_contact()",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self.unlike_contact(person)

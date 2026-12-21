@@ -86,8 +86,11 @@ All verified live. Every write has a paired undo mutation except
 | `productUnrecommend` | `(productId: Int!)` | `Boolean!` | `unrecommend(work)` |
 | `productSetIsCurrent` | `(productId: Int!)` | `Boolean!` | `set_current(work)` |
 | `productRemoveIsCurrent` | `(productId: Int!)` | `Boolean!` | `remove_current(work)` |
-| `contactLike` | `(id: Int!)` | `Contact!` | `like_person(person)` |
-| `contactUnlike` | `(id: Int!)` | `Contact!` | `unlike_person(person)` |
+| `contactLike` | `(id: Int!)` | `Contact!` | `like_contact(contact)` |
+| `contactUnlike` | `(id: Int!)` | `Contact!` | `unlike_contact(contact)` |
+
+`like_person` and `unlike_person` remain as deprecated aliases of the two
+contact methods and emit a `DeprecationWarning`.
 
 Observed behaviour, verified live:
 

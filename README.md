@@ -153,8 +153,8 @@ for why, and [docs/api/auth.md](docs/api/auth.md) for the full contract.
 | `unrecommend(work)`               | `None`                           |
 | `set_current(work)`               | `None`                           |
 | `remove_current(work)`            | `None`                           |
-| `like_person(person)`             | `None`                           |
-| `unlike_person(person)`           | `None`                           |
+| `like_contact(contact)`           | `None`                           |
+| `unlike_contact(contact)`         | `None`                           |
 | `versus(username, universe)`      | `Versus`                         |
 | `list_items_minimal(list_)`       | `tuple[ListItemMinimal, ...]`    |
 | `discover_products(...)`          | `Discovery` (adds `wished`/`recommended` slots) |

@@ -254,8 +254,8 @@ async def test_write_methods_post_expected_operation_and_variables() -> None:
         await sc.unrecommend(451178)
         await sc.set_current(451178)
         await sc.remove_current(451178)
-        await sc.like_person(993)
-        await sc.unlike_person(993)
+        await sc.like_contact(993)
+        await sc.unlike_contact(993)
 
     assert done is True
     assert undone is False
@@ -696,3 +696,19 @@ async def test_login_non_string_cookie_ref_never_reaches_the_error() -> None:
             await sc.login("user@example.com", "hunter2")
     assert "secret-token" not in repr(excinfo.value)
     assert excinfo.value.__cause__ is None
+
+
+@respx.mock
+async def test_like_person_is_a_deprecated_alias_for_like_contact() -> None:
+    route = respx.post(GRAPHQL_URL)
+    route.respond(json={"data": {"contactLike": {"id": 993}}})
+    async with make_client(session=STALE_SESSION) as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        with pytest.warns(DeprecationWarning, match="like_contact"):
+            await sc.like_person(993)
+        with pytest.warns(DeprecationWarning, match="unlike_contact"):
+            await sc.unlike_person(993)
+    assert [graphql_operation(c.request) for c in route.calls] == [
+        "ContactLike",
+        "ContactUnlike",
+    ]
