@@ -35,7 +35,7 @@ Review ids are the trailing number of review URLs
       "bodyText": "<p>Je viens de regarder le chef-d'oeuvre de <strong><em>Murnau</em></strong>...</p>",
       "rating": 10,
       "dateCreation": "2022-05-05T16:10:33.000Z",
-      "author": {"username": "Aurea"}
+      "author": {"username": "reviewer-e"}
     }
   }
 }

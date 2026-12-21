@@ -174,11 +174,11 @@ async def test_search_users(load_fixture: Any) -> None:
     async with make_client() as sc:
         hits = await sc.search_users("sergent", limit=3)
     # The id-less hit is skipped leniently.
-    assert [h.username for h in hits] == ["Sergent_Pepper", "Sergent-Steiner"]
+    assert [h.username for h in hits] == ["reviewer-a", "reviewer-b"]
     assert hits[0].id == 105078
     assert hits[0].followers_count == 17502
     assert hits[0].rating_count == 11289
-    assert hits[0].url == "https://www.senscritique.com/Sergent_Pepper"
+    assert hits[0].url == "https://www.senscritique.com/reviewer-a"
     variables = graphql_variables(route.calls[0].request)
     assert variables["query"] == "sergent"
 
@@ -352,7 +352,7 @@ async def test_work_reviews_paginates(load_fixture: Any) -> None:
             r async for r in sc.work_reviews(45424060, page_size=2, sort_by="DATE_DESC")
         ]
     assert [r.id for r in reviews] == [278545164, 302330727, 301955219]
-    assert reviews[0].author_username == "Sergent_Pepper"
+    assert reviews[0].author_username == "reviewer-a"
     assert reviews[0].rating == 9
     variables = graphql_variables(route.calls[0].request)
     assert variables["limit"] == 2
@@ -382,7 +382,7 @@ async def test_work_shouts_lenient_and_all(load_fixture: Any) -> None:
     assert [s.id for s in result.items] == [397332, 504753]
     assert len(result.errors) == 1
     assert result.items[0].like_count == 109
-    assert result.items[0].author_username == "mikeopuvty"
+    assert result.items[0].author_username == "shouter-a"
     assert result.items[0].date_created is not None
     assert result.items[0].rating is None
 
@@ -420,7 +420,7 @@ async def test_list_details(load_fixture: Any) -> None:
     assert details.is_ordered is True
     assert details.is_official is False
     assert details.product_count == 111
-    assert details.author_username == "MilOvni"
+    assert details.author_username == "list-author-a"
 
 
 @respx.mock
@@ -455,7 +455,7 @@ async def test_search_lists(load_fixture: Any) -> None:
     assert hits[0].like_count == 442
     assert hits[0].universe_id == 1
     assert hits[0].product_count == 111
-    assert hits[0].author_username == "MilOvni"
+    assert hits[0].author_username == "list-author-a"
 
 
 @respx.mock
@@ -532,7 +532,7 @@ async def test_review(load_fixture: Any) -> None:
     assert review.id == 7355694
     assert review.title == "Amour et Désir"
     assert review.rating == 10
-    assert review.author_username == "Aurea"
+    assert review.author_username == "reviewer-e"
     assert review.body_html is not None
     assert review.body_html.startswith("<p>")
     assert review.date_created is not None
