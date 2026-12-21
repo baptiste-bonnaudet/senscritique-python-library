@@ -780,9 +780,7 @@ def parse_session(payload: dict[str, Any]) -> Session:
             expires_at=expires_at,
         )
     except (KeyError, TypeError, ValidationError) as exc:
-        raise ParseError(
-            f"invalid session payload: {exc}", payload=_snippet(payload)
-        ) from exc
+        raise ParseError(f"invalid session payload: {exc}", payload=None) from exc
 
 
 def parse_authenticated_user(payload: dict[str, Any]) -> AuthenticatedUser:

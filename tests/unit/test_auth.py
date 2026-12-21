@@ -418,6 +418,24 @@ async def test_me_missing_payload_raises_parse_error() -> None:
 
 
 @respx.mock
+async def test_login_parse_error_does_not_leak_the_session_token() -> None:
+    payload = {
+        "isNew": False,
+        "userCookie": {"id": 1, "userId": 7, "cookieRef": "secret-token"},
+        "me": {"id": 7},
+    }
+    respx.post(GRAPHQL_URL).respond(
+        json={"data": {"signInWithEmailAndPassword": payload}}
+    )
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        with pytest.raises(ParseError) as excinfo:
+            await sc.login("user@example.com", "hunter2")
+    assert "secret-token" not in repr(excinfo.value.payload)
+    assert "secret-token" not in str(excinfo.value)
+
+
+@respx.mock
 async def test_versus_missing_payload_raises_parse_error() -> None:
     respx.post(GRAPHQL_URL).respond(json={"data": {"versus": None}})
     async with make_client(session=STALE_SESSION) as sc:
