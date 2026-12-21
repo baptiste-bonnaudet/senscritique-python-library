@@ -10,6 +10,7 @@ them in memory only to support transparent re-login on session expiry.
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 from collections.abc import Sequence
 from typing import Any
@@ -115,9 +116,11 @@ class AuthenticatedSensCritique(SensCritique):
     e.g. restored from storage) or with no session and call :meth:`login`
     afterwards. Credentials passed to :meth:`login` are kept in memory (never
     on disk, never logged) so the client can transparently re-login once if
-    the server reports the session expired; a client constructed from a bare
-    ``Session`` holds no credentials and raises :class:`SessionExpiredError`
-    instead, since there is nothing to re-login with.
+    the server reports the session expired (calls that expire together share
+    one re-login, and the inherited reads are covered too); a client
+    constructed from a bare ``Session`` holds no credentials and raises
+    :class:`SessionExpiredError` instead, since there is nothing to re-login
+    with.
 
     Use as an async context manager like :class:`SensCritique`::
 
@@ -146,6 +149,10 @@ class AuthenticatedSensCritique(SensCritique):
         self._session = session
         self._email: str | None = None
         self._password: str | None = None
+        self._login_generation = 0
+        self._relogin_lock = asyncio.Lock()
+        self._relogin_pending = 0
+        self._relogin_failure: AuthenticationError | None = None
         if session is not None:
             self._transport.set_auth_token(session.token)
 
@@ -154,38 +161,75 @@ class AuthenticatedSensCritique(SensCritique):
         """The current session, or ``None`` before :meth:`login`."""
         return self._session
 
-    async def _graphql(
+    async def _graphql_typed(
         self, operation: str, query: str, variables: dict[str, Any]
     ) -> dict[str, Any]:
-        """Run a GraphQL operation, mapping auth error codes to typed exceptions."""
         try:
             return await self._transport.graphql(operation, query, variables)
         except GraphQLError as exc:
             raise _map_graphql_error(exc) from exc
 
+    async def _graphql(
+        self, operation: str, query: str, variables: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Run a GraphQL operation with typed auth errors and one re-login.
+
+        Every operation takes this path, the inherited reads included. On
+        :class:`SessionExpiredError` with credentials in memory, re-logins
+        (once, however many calls expired together) and retries the
+        operation once; without credentials the error is re-raised.
+        """
+        generation = self._login_generation
+        try:
+            return await self._graphql_typed(operation, query, variables)
+        except SessionExpiredError:
+            if not await self._relogin(generation, operation):
+                raise
+            return await self._graphql_typed(operation, query, variables)
+
+    async def _relogin(self, expired_generation: int, operation: str) -> bool:
+        """Refresh the session unless another call already did.
+
+        Calls that expired under the same login share one re-login: the lock
+        serializes them and each later one sees the generation has moved on.
+        A rejected re-login is re-raised to the calls queued behind it, so the
+        password is not posted once per waiting call; the failure is dropped
+        once the queue drains, so a later call tries again.
+        """
+        self._relogin_pending += 1
+        try:
+            async with self._relogin_lock:
+                if self._email is None or self._password is None:
+                    return False
+                if self._login_generation != expired_generation:
+                    return True
+                if self._relogin_failure is not None:
+                    raise self._relogin_failure
+                logger.info(
+                    "session expired, re-logging in", extra={"operation": operation}
+                )
+                try:
+                    await self._sign_in(self._email, self._password)
+                except AuthenticationError as exc:
+                    self._relogin_failure = exc
+                    raise
+                return True
+        finally:
+            self._relogin_pending -= 1
+            if self._relogin_pending == 0:
+                self._relogin_failure = None
+
     async def _authed(
         self, operation: str, query: str, variables: dict[str, Any]
     ) -> dict[str, Any]:
-        """Run an authenticated GraphQL operation, retrying once after re-login.
+        """Run an operation that needs a session.
 
         Raises :class:`AuthenticationError` immediately if there is no active
-        session. On :class:`SessionExpiredError`, re-logins with the
-        credentials held in memory (from the last :meth:`login` call) and
-        retries the operation once; if no credentials are held, the error is
-        re-raised instead.
+        session; otherwise behaves like :meth:`_graphql`.
         """
         if self._session is None:
             raise AuthenticationError("no active session: call login() first")
-        try:
-            return await self._graphql(operation, query, variables)
-        except SessionExpiredError:
-            if self._email is None or self._password is None:
-                raise
-            logger.info(
-                "session expired, re-logging in", extra={"operation": operation}
-            )
-            await self.login(self._email, self._password)
-            return await self._graphql(operation, query, variables)
+        return await self._graphql(operation, query, variables)
 
     async def login(self, email: str, password: str) -> Session:
         """Authenticate and start a session.
@@ -198,16 +242,28 @@ class AuthenticatedSensCritique(SensCritique):
         :class:`EmailNotValidatedError` if the account's email is
         unvalidated; neither is retried.
         """
-        data = await self._graphql(
-            "SignIn", SIGN_IN, {"email": email, "password": password}
-        )
-        payload = data.get("signInWithEmailAndPassword")
-        if payload is None:
-            raise ParseError("no signInWithEmailAndPassword in response", payload=data)
-        session = parse_session(payload)
+        return await self._sign_in(email, password)
+
+    async def _sign_in(self, email: str, password: str) -> Session:
+        failure: str | None = None
+        try:
+            data = await self._graphql_typed(
+                "SignIn", SIGN_IN, {"email": email, "password": password}
+            )
+            payload = data.get("signInWithEmailAndPassword")
+            if payload is None:
+                raise ParseError("no signInWithEmailAndPassword in response")
+            session = parse_session(payload)
+        except ParseError as exc:
+            failure = str(exc)
+        if failure is not None:
+            # Raised outside the except block so the response, which may carry
+            # the token, is neither the payload nor a chained context.
+            raise ParseError(failure)
         self._session = session
         self._email = email
         self._password = password
+        self._login_generation += 1
         self._transport.set_auth_token(session.token)
         logger.info("logged in", extra={"user_id": session.user_id})
         return session
@@ -218,6 +274,7 @@ class AuthenticatedSensCritique(SensCritique):
         self._session = None
         self._email = None
         self._password = None
+        self._login_generation += 1
 
     async def aclose(self) -> None:
         """Close the underlying HTTP client and clear session and credentials."""

@@ -126,7 +126,9 @@ asyncio.run(main())
 
 Credentials are held in memory only, for the life of the process, never on
 disk and never logged, solely so the client can transparently re-login once
-if the server reports the session expired. Construct with a previously
+if the server reports the session expired. Calls that expire together share
+one re-login, and the inherited read methods get the same treatment as the
+write methods. Construct with a previously
 obtained `Session` (e.g. restored from your own storage) to skip `login()`
 entirely; a client built that way holds no credentials, so an expired
 session raises instead of retrying.
