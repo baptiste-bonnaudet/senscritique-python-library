@@ -1,51 +1,51 @@
 {
  "data": {
   "user": {
-   "id": 200295,
-   "username": "vsv",
-   "name": "vsv",
-   "url": "/vsv",
+   "id": 529392,
+   "username": "bbo8",
+   "name": "bbo8",
+   "url": "/bbo8",
    "description": null,
-   "dateCreation": "2014-04-04T19:34:07.000Z",
+   "dateCreation": "2016-01-08T23:09:54.000Z",
    "medias": {
-    "avatar": "https://media.senscritique.com/media/media/000018288498/120x120/avatar.jpg",
-    "backdrop": "https://media.senscritique.com/media/media/000017432799/800/cover.jpg"
+    "avatar": "https://media.senscritique.com/media/media/000020964032/120x120/avatar.jpg",
+    "backdrop": "https://media.senscritique.com/missing/2/400x0/missing.jpg"
    },
    "stats": {
-    "collectionCount": 1841,
-    "diaryCount": 348,
-    "followerCount": 7,
-    "listCount": 5,
-    "pollCount": 13,
+    "collectionCount": 733,
+    "diaryCount": 142,
+    "followerCount": 9,
+    "listCount": 2,
+    "pollCount": 2,
     "topCount": 0,
-    "ratingCount": 1580,
+    "ratingCount": 497,
     "reviewCount": 0,
-    "scoutCount": 8
+    "scoutCount": 13
    },
    "ratingCounts": [
     {
      "universe": "movie",
-     "count": 947
+     "count": 401
     },
     {
      "universe": "book",
-     "count": 0
+     "count": 6
     },
     {
      "universe": "game",
-     "count": 0
+     "count": 9
     },
     {
      "universe": "tvShow",
-     "count": 173
+     "count": 80
     },
     {
      "universe": "comicBook",
-     "count": 0
+     "count": 1
     },
     {
      "universe": "musicAlbum",
-     "count": 554
+     "count": 0
     },
     {
      "universe": "musicTrack",
@@ -53,17 +53,17 @@
     },
     {
      "universe": "total",
-     "count": 1674
+     "count": 497
     }
    ],
    "wishCounts": [
     {
      "universe": "movie",
-     "count": 119
+     "count": 240
     },
     {
      "universe": "book",
-     "count": 2
+     "count": 0
     },
     {
      "universe": "game",
@@ -71,7 +71,7 @@
     },
     {
      "universe": "tvShow",
-     "count": 43
+     "count": 34
     },
     {
      "universe": "comicBook",
@@ -87,7 +87,7 @@
     },
     {
      "universe": "total",
-     "count": 164
+     "count": 274
     }
    ]
   }

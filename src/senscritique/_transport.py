@@ -137,6 +137,16 @@ class AsyncTransport:
             },
             follow_redirects=True,
         )
+        self._auth_token: str | None = None
+
+    def set_auth_token(self, token: str | None) -> None:
+        """Set or clear the ``authorization`` header sent with every request.
+
+        ``token`` is sent verbatim (the raw session ``cookieRef``, no
+        ``Bearer`` prefix). Pass ``None`` to clear it. The token itself is
+        never logged.
+        """
+        self._auth_token = token
 
     async def __aenter__(self) -> AsyncTransport:
         return self
@@ -145,6 +155,7 @@ class AsyncTransport:
         await self.aclose()
 
     async def aclose(self) -> None:
+        """Close the HTTP client, unless it was injected by the caller."""
         if self._owns_client:
             await self._client.aclose()
 
@@ -192,8 +203,7 @@ class AsyncTransport:
             )
         if not response.is_success:
             raise TransportError(
-                f"GraphQL POST for {operation} failed with HTTP "
-                f"{response.status_code}",
+                f"GraphQL POST for {operation} failed with HTTP {response.status_code}",
                 status_code=response.status_code,
             )
         data = body.get("data")
@@ -222,6 +232,8 @@ class AsyncTransport:
         headers: dict[str, str] = {}
         if accept is not None:
             headers["Accept"] = accept
+        if self._auth_token is not None:
+            headers["authorization"] = self._auth_token
         attempt = 0
         while True:
             await self._bucket.acquire()
@@ -257,8 +269,7 @@ class AsyncTransport:
             if attempt >= self._retry.max_retries:
                 if response is not None and response.status_code == 429:
                     raise RateLimitedError(
-                        f"{method} {url} still rate limited after "
-                        f"{attempt} retries",
+                        f"{method} {url} still rate limited after {attempt} retries",
                         retry_after=self._retry_after(response),
                     )
                 if response is not None:

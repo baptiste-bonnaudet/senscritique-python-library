@@ -5,26 +5,26 @@
    "items": [
     {
      "id": 105078,
-     "title": "Sergent_Pepper",
+     "title": "reviewer-a",
      "subname": "",
-     "url": "https://www.senscritique.com/Sergent_Pepper",
-     "avatar": "https://media.senscritique.com/media/000007703024/100x100/Sergent_Pepper.jpg",
+     "url": "https://www.senscritique.com/reviewer-a",
+     "avatar": "https://media.senscritique.com/media/000007703024/100x100/avatar.jpg",
      "followers_count": 17502,
      "rating_count": 11289,
      "user": {
-      "username": "Sergent_Pepper"
+      "username": "reviewer-a"
      }
     },
     {
      "id": 131942,
-     "title": "Sergent-Steiner",
+     "title": "reviewer-b",
      "subname": "",
-     "url": "https://www.senscritique.com/Sergent-Steiner",
-     "avatar": "https://media.senscritique.com/media/000022876225/100x100/Sergent-Steiner.jpg",
+     "url": "https://www.senscritique.com/reviewer-b",
+     "avatar": "https://media.senscritique.com/media/000022876225/100x100/avatar.jpg",
      "followers_count": 22,
      "rating_count": 406,
      "user": {
-      "username": "Sergent-Steiner"
+      "username": "reviewer-b"
      }
     },
     {

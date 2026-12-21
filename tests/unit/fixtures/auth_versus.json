@@ -1,0 +1,39 @@
+{
+  "data": {
+    "versus": {
+      "user": {
+        "id": 529392,
+        "name": "bbo8",
+        "username": "bbo8"
+      },
+      "perfectMatch": [
+        {
+          "id": 498012,
+          "title": "Café Lumière",
+          "originalTitle": "Kohi jikou",
+          "yearOfProduction": 2004,
+          "universe": 1,
+          "url": "/film/cafe_lumiere/498012",
+          "slug": "cafe_lumiere",
+          "rating": 6.6
+        }
+      ],
+      "difference": [],
+      "heLikes": [
+        {
+          "id": 11348008,
+          "title": "Mercuriales",
+          "originalTitle": null,
+          "yearOfProduction": 2014,
+          "universe": 1,
+          "url": "/film/mercuriales/11348008",
+          "slug": "mercuriales",
+          "rating": 6.7
+        }
+      ],
+      "wishes": [],
+      "alone": [],
+      "solo": []
+    }
+  }
+}

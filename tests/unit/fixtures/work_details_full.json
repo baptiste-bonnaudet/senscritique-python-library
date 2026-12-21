@@ -24,7 +24,9 @@
    ],
    "directors": [
     {
-     "name": "Denis Villeneuve"
+     "name": "Denis Villeneuve",
+     "person_id": 42786,
+     "url": "/contact/Denis_Villeneuve/42786"
     }
    ],
    "creators": null,
@@ -33,15 +35,21 @@
    "artists": null,
    "screenwriters": [
     {
-     "name": "Denis Villeneuve"
+     "name": "Denis Villeneuve",
+     "person_id": 42786,
+     "url": "/contact/Denis_Villeneuve/42786"
     },
     {
-     "name": "Jon Spaihts"
+     "name": "Jon Spaihts",
+     "person_id": 498431,
+     "url": "/contact/Jon_Spaihts/498431"
     }
    ],
    "producers": [
     {
-     "name": "Denis Villeneuve"
+     "name": "Denis Villeneuve",
+     "person_id": 42786,
+     "url": "/contact/Denis_Villeneuve/42786"
     },
     {
      "name": "Thomas Tull"

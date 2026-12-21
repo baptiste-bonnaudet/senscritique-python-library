@@ -1,0 +1,11 @@
+{
+  "errors": [
+    {
+      "message": "Email is not validated",
+      "extensions": {
+        "code": "auth/user-email-not-validated"
+      }
+    }
+  ],
+  "data": null
+}

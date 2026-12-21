@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install sync lint format typecheck test test-integration check release clean
+.PHONY: help install sync lint format typecheck test test-integration test-integration-auth check release clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -27,6 +27,9 @@ check: lint typecheck test ## Run lint, type checks and tests
 
 test-integration: ## Run the live integration tests (hits SensCritique)
 	uv run pytest tests/integration -m integration --no-cov
+
+test-integration-auth: ## Run the live authenticated read-write tests (writes to a real profile; needs SENSCRITIQUE_EMAIL and SENSCRITIQUE_PASSWORD in the environment)
+	uv run pytest tests/integration/test_live_auth.py -m "integration and auth" --no-cov
 
 release: ## Cut a release (usage: make release version=0.2.0)
 	@set -e; \

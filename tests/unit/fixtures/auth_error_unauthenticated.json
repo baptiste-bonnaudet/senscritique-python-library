@@ -1,0 +1,11 @@
+{
+  "errors": [
+    {
+      "message": "Unauthenticated",
+      "extensions": {
+        "code": "auth/unauthenticated-user"
+      }
+    }
+  ],
+  "data": null
+}

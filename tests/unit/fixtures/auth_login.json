@@ -1,0 +1,21 @@
+{
+  "data": {
+    "signInWithEmailAndPassword": {
+      "isNew": false,
+      "userCookie": {
+        "id": 1,
+        "userId": 2499911,
+        "cookieRef": "test-token",
+        "dateExpiration": "2026-09-19 01:27:55",
+        "applicationId": 1
+      },
+      "me": {
+        "id": 2499911,
+        "name": "bbo8-dev",
+        "username": "bbo8-dev",
+        "email": "user@example.com",
+        "validEmail": true
+      }
+    }
+  }
+}

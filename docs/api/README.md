@@ -80,3 +80,7 @@ live-verified mapping is recorded in the repo `ROADMAP.md`.
   `streamingExplorer`, `discoverProducts`
 - [people.md](people.md): `contact(id:)`, `Contact.productsList`,
   `searchContactExplorer`
+- [auth.md](auth.md): login, session, and the write mutations behind
+  `AuthenticatedSensCritique` (`signInWithEmailAndPassword`, the collection
+  write mutations, `contactLike`/`contactUnlike`), plus the four reads auth
+  unblocks (`me`, `versus`, `listFullItemsMinimal`, `discoverProducts`)
