@@ -173,3 +173,49 @@ async def test_requests_are_rate_limited() -> None:
         await transport.graphql("Op", "query Op { ok }", {})
         await transport.graphql("Op", "query Op { ok }", {})
     assert fake.sleeps == [pytest.approx(2.5)]
+
+
+@respx.mock
+async def test_auth_header_goes_to_graphql_and_senscritique_pages() -> None:
+    graphql = respx.post(GRAPHQL_URL).respond(json={"data": {"ok": True}})
+    page = respx.get("https://www.senscritique.com/page").respond(text="hi")
+    async with make_transport(FakeTime()) as transport:
+        transport.set_auth_token("tok")
+        await transport.graphql("Op", "query Op { ok }", {})
+        await transport.get_text("https://www.senscritique.com/page")
+    assert graphql.calls[0].request.headers["authorization"] == "tok"
+    assert page.calls[0].request.headers["authorization"] == "tok"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.com/page",
+        "https://senscritique.com.evil.example/page",
+        "https://evilsenscritique.com/page",
+        "https://www.senscritique.com@evil.example/page",
+        "http://www.senscritique.com/page",
+        "https://senscritique.com./page",
+    ],
+)
+@respx.mock
+async def test_auth_header_is_withheld_from_foreign_hosts(url: str) -> None:
+    route = respx.get(url).respond(text="hi")
+    async with make_transport(FakeTime()) as transport:
+        transport.set_auth_token("tok")
+        await transport.get_text(url)
+    # httpx itself turns URL userinfo into a Basic header, so compare to the token.
+    assert route.calls[0].request.headers.get("authorization") != "tok"
+
+
+@respx.mock
+async def test_auth_header_reaches_a_configured_graphql_endpoint() -> None:
+    url = "http://localhost:4000/graphql"
+    route = respx.post(url).respond(json={"data": {"ok": True}})
+    transport = AsyncTransport(
+        graphql_url=url, rate_limit=RateLimit(min_interval=0), retry=RetryConfig(0)
+    )
+    async with transport:
+        transport.set_auth_token("tok")
+        await transport.graphql("Op", "query Op { ok }", {})
+    assert route.calls[0].request.headers["authorization"] == "tok"

@@ -14,6 +14,7 @@ import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -38,6 +39,8 @@ DEFAULT_USER_AGENT = (
 DEFAULT_TIMEOUT = httpx.Timeout(10.0, connect=10.0)
 
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+
+SENSCRITIQUE_DOMAIN = "senscritique.com"
 
 
 @dataclass(frozen=True)
@@ -140,13 +143,27 @@ class AsyncTransport:
         self._auth_token: str | None = None
 
     def set_auth_token(self, token: str | None) -> None:
-        """Set or clear the ``authorization`` header sent with every request.
+        """Set or clear the ``authorization`` header sent to SensCritique.
 
         ``token`` is sent verbatim (the raw session ``cookieRef``, no
-        ``Bearer`` prefix). Pass ``None`` to clear it. The token itself is
-        never logged.
+        ``Bearer`` prefix) with requests to the GraphQL endpoint and to
+        ``https`` ``senscritique.com`` hosts, and never to any other host.
+        Pass ``None`` to clear it. The token itself is never logged.
         """
         self._auth_token = token
+
+    def _may_carry_auth(self, url: str) -> bool:
+        parts = urlsplit(url)
+        graphql = urlsplit(self.graphql_url)
+        if (parts.scheme, parts.netloc.lower()) == (
+            graphql.scheme,
+            graphql.netloc.lower(),
+        ):
+            return True
+        host = parts.hostname or ""
+        return parts.scheme == "https" and (
+            host == SENSCRITIQUE_DOMAIN or host.endswith(f".{SENSCRITIQUE_DOMAIN}")
+        )
 
     async def __aenter__(self) -> AsyncTransport:
         return self
@@ -215,7 +232,10 @@ class AsyncTransport:
         return data
 
     async def get_text(self, url: str, *, accept: str = "text/html") -> str:
-        """Rate-limited GET returning the body text (used for review pages)."""
+        """Rate-limited GET returning the body text (used for review pages).
+
+        The session token is attached only for SensCritique's own hosts.
+        """
         response = await self._request("GET", url, accept=accept)
         return response.text
 
@@ -232,7 +252,7 @@ class AsyncTransport:
         headers: dict[str, str] = {}
         if accept is not None:
             headers["Accept"] = accept
-        if self._auth_token is not None:
+        if self._auth_token is not None and self._may_carry_auth(url):
             headers["authorization"] = self._auth_token
         attempt = 0
         while True:
