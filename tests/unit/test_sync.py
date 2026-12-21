@@ -51,7 +51,7 @@ def test_sync_collection_iterator(load_fixture: Any) -> None:
         httpx.Response(200, json=load_fixture("collection_page2.json")),
     ]
     with make_sync_client() as sc:
-        items = list(sc.collection("vsv", page_size=2))
+        items = list(sc.collection("bbo8", page_size=2))
     assert len(items) == 2
     assert items[0].work.title == "Mercuriales"
 
@@ -64,7 +64,7 @@ def test_sync_collection_all(load_fixture: Any) -> None:
         httpx.Response(200, json=load_fixture("collection_page2.json")),
     ]
     with make_sync_client() as sc:
-        result = sc.collection_all("vsv", page_size=2)
+        result = sc.collection_all("bbo8", page_size=2)
     assert len(result.items) == 2
     assert len(result.errors) == 1
 
@@ -156,7 +156,7 @@ def test_sync_auth_versus_list_items_and_discover(load_fixture: Any) -> None:
     ]
     with make_auth_sync_client() as sc:
         sc.login("user@example.com", "hunter2")
-        versus = sc.versus("vsv", Universe.MOVIE)
+        versus = sc.versus("bbo8", Universe.MOVIE)
         items = sc.list_items_minimal(451178)
         discovery = sc.discover_products(hide_seen=True)
     assert versus.perfect_match[0].title == "Café Lumière"

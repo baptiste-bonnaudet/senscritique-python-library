@@ -335,9 +335,9 @@ async def test_versus_parses_perfect_match_and_they_like(load_fixture: Any) -> N
     route.respond(json=load_fixture("auth_versus.json"))
     async with make_client(session=STALE_SESSION) as sc:
         assert isinstance(sc, AuthenticatedSensCritique)
-        versus = await sc.versus("vsv")
-    assert versus.user_id == 200295
-    assert versus.username == "vsv"
+        versus = await sc.versus("bbo8")
+    assert versus.user_id == 529392
+    assert versus.username == "bbo8"
     assert [w.id for w in versus.perfect_match] == [498012]
     assert versus.perfect_match[0].display_title == "Kohi jikou"
     # `they_like` maps from the API's `heLikes` field.
@@ -347,7 +347,7 @@ async def test_versus_parses_perfect_match_and_they_like(load_fixture: Any) -> N
     assert versus.alone == ()
     assert versus.solo == ()
     variables = graphql_variables(route.calls[0].request)
-    assert variables["username"] == "vsv"
+    assert variables["username"] == "bbo8"
     assert variables["universe"] == "movie"
 
 
@@ -441,7 +441,7 @@ async def test_versus_missing_payload_raises_parse_error() -> None:
     async with make_client(session=STALE_SESSION) as sc:
         assert isinstance(sc, AuthenticatedSensCritique)
         with pytest.raises(ParseError):
-            await sc.versus("vsv")
+            await sc.versus("bbo8")
 
 
 @respx.mock

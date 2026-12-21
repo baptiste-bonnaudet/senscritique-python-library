@@ -60,7 +60,7 @@ COLLECTION_SCAN_SIZE = 50
 
 # Public account used for the versus() comparison (same one test_live.py
 # reads from, so it is known to have a populated collection).
-VERSUS_USERNAME = "vsv"
+VERSUS_USERNAME = "bbo8"
 
 RATING = 7
 # setProductDateDone interprets "YYYY-MM-DD" in Europe/Paris and the library

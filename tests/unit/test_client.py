@@ -43,7 +43,7 @@ async def test_collection_paginates(load_fixture: Any) -> None:
         httpx.Response(200, json=load_fixture("collection_page2.json")),
     ]
     async with make_client() as sc:
-        items = [item async for item in sc.collection("vsv", page_size=2)]
+        items = [item async for item in sc.collection("bbo8", page_size=2)]
 
     # Page 2's only item is malformed (no id) and is skipped leniently.
     assert len(items) == 2
@@ -73,7 +73,7 @@ async def test_collection_strict_raises(load_fixture: Any) -> None:
     ]
     async with make_client() as sc:
         with pytest.raises(ParseError):
-            _ = [item async for item in sc.collection("vsv", strict=True, page_size=2)]
+            _ = [item async for item in sc.collection("bbo8", strict=True, page_size=2)]
 
 
 @respx.mock
@@ -85,7 +85,7 @@ async def test_collection_all_reports_errors(load_fixture: Any) -> None:
     ]
     async with make_client() as sc:
         result = await sc.collection_all(
-            "vsv", Universe.MOVIE, CollectionAction.DONE, page_size=2
+            "bbo8", Universe.MOVIE, CollectionAction.DONE, page_size=2
         )
     assert len(result.items) == 2
     assert len(result.errors) == 1
@@ -108,7 +108,7 @@ async def test_collection_empty() -> None:
         json={"data": {"user": {"collection": {"total": 0, "products": None}}}}
     )
     async with make_client() as sc:
-        items = [item async for item in sc.collection("vsv", Universe.BOOK)]
+        items = [item async for item in sc.collection("bbo8", Universe.BOOK)]
     assert items == []
 
 
@@ -118,7 +118,7 @@ async def test_collection_filter_variables(load_fixture: Any) -> None:
     route.respond(json=load_fixture("collection_page2.json"))
     async with make_client() as sc:
         await sc.collection_all(
-            "vsv",
+            "bbo8",
             action="RATING",
             year_date_done=2021,
             order="USER_RATING_DESC",
@@ -136,25 +136,25 @@ async def test_collection_filter_variables(load_fixture: Any) -> None:
 async def test_collection_invalid_sort_rejected() -> None:
     async with make_client() as sc:
         with pytest.raises(ValueError):
-            await sc.collection_all("vsv", order="BEST_FIRST")
+            await sc.collection_all("bbo8", order="BEST_FIRST")
 
 
 @respx.mock
 async def test_user_profile(load_fixture: Any) -> None:
     respx.post(GRAPHQL_URL).respond(json=load_fixture("user_profile.json"))
     async with make_client() as sc:
-        profile = await sc.user_profile("vsv")
-    assert profile.id == 200295
-    assert profile.username == "vsv"
+        profile = await sc.user_profile("bbo8")
+    assert profile.id == 529392
+    assert profile.username == "bbo8"
     assert profile.date_created is not None
-    assert profile.date_created.year == 2014
+    assert profile.date_created.year == 2016
     assert profile.avatar_url is not None
     assert profile.stats is not None
-    assert profile.stats.collection_count == 1841
-    assert profile.stats.diary_count == 348
+    assert profile.stats.collection_count == 733
+    assert profile.stats.diary_count == 142
     # Unmapped universes keep their API string keys; "total" is dropped.
-    assert profile.rating_counts["movie"] == 947
-    assert profile.rating_counts["musicAlbum"] == 554
+    assert profile.rating_counts["movie"] == 401
+    assert profile.rating_counts["comicBook"] == 1
     assert "total" not in profile.rating_counts
     assert profile.wish_counts["movie"] >= 0
 
@@ -550,7 +550,7 @@ async def test_review_unknown_id() -> None:
 async def test_invalid_action_rejected() -> None:
     async with make_client() as sc:
         with pytest.raises(ValueError):
-            _ = [item async for item in sc.collection("vsv", action="RATED")]
+            _ = [item async for item in sc.collection("bbo8", action="RATED")]
 
 
 # -- browse and discovery ----------------------------------------------------
