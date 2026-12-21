@@ -13,7 +13,7 @@ Variables used by the library:
 | Variable       | Type             | Notes                                       |
 | -------------- | ---------------- | ------------------------------------------- |
 | `username`     | `String`         | also passed to `otherUserInfos(username:)`  |
-| `universe`     | `String`         | `movie` / `tvShow` / `book` / ...           |
+| `universe`     | `String`         | `movie` / `tvShow` / `book` / `game` / `comicBook` / `musicAlbum` / `musicTrack` |
 | `action`       | `ProductAction`  | see enum below                              |
 | `offset`       | `Int`            | advanced by the number of products returned |
 | `limit`        | `Int`            | page size; the library defaults to 30       |

@@ -57,7 +57,7 @@ Observed in `errors[].extensions.code`:
 
 | Code | Meaning | Handling |
 | --- | --- | --- |
-| `auth/unauthenticated-user` | No or expired token | Triggers one re-login + retry (if credentials are held) |
+| `auth/unauthenticated-user` | No or expired token | Triggers one re-login + retry (if credentials are held), shared by every call that expired together; applies to inherited reads too |
 | `auth/user-email-not-validated` | Account email unvalidated; **every write is refused** until it is validated | Raised immediately as `EmailNotValidatedError`, never retried |
 | `list/permission-denied` | `listFullItemsMinimal` requested on a list you do not own | Raised immediately as `PermissionDeniedError` |
 
@@ -86,8 +86,11 @@ All verified live. Every write has a paired undo mutation except
 | `productUnrecommend` | `(productId: Int!)` | `Boolean!` | `unrecommend(work)` |
 | `productSetIsCurrent` | `(productId: Int!)` | `Boolean!` | `set_current(work)` |
 | `productRemoveIsCurrent` | `(productId: Int!)` | `Boolean!` | `remove_current(work)` |
-| `contactLike` | `(id: Int!)` | `Contact!` | `like_person(person)` |
-| `contactUnlike` | `(id: Int!)` | `Contact!` | `unlike_person(person)` |
+| `contactLike` | `(id: Int!)` | `Contact!` | `like_contact(contact)` |
+| `contactUnlike` | `(id: Int!)` | `Contact!` | `unlike_contact(contact)` |
+
+`like_person` and `unlike_person` remain as deprecated aliases of the two
+contact methods and emit a `DeprecationWarning`.
 
 Observed behaviour, verified live:
 

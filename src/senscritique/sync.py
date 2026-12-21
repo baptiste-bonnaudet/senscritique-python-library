@@ -11,7 +11,8 @@ from __future__ import annotations
 import asyncio
 import datetime
 import threading
-from collections.abc import AsyncIterator, Coroutine, Iterator, Sequence
+import warnings
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterator, Sequence
 from typing import Any, Self, TypeVar
 
 import httpx
@@ -90,6 +91,8 @@ class SensCritiqueSync:
     instance: reuse a single client rather than building one per call.
     """
 
+    _client: SensCritique
+
     def __init__(
         self,
         *,
@@ -103,21 +106,29 @@ class SensCritiqueSync:
         Takes the same tuning as :class:`~senscritique.SensCritique`:
         ``user_agent``, ``rate_limit``, ``retry`` and ``timeout``.
         """
+        self._start(
+            "senscritique-sync",
+            self._make_client,
+            user_agent=user_agent,
+            rate_limit=rate_limit,
+            retry=retry,
+            timeout=timeout,
+        )
+
+    def _start(
+        self,
+        thread_name: str,
+        make_client: Callable[..., Coroutine[Any, Any, Any]],
+        **kwargs: Any,
+    ) -> None:
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(
-            target=self._loop.run_forever, name="senscritique-sync", daemon=True
+            target=self._loop.run_forever, name=thread_name, daemon=True
         )
         self._thread.start()
         # The transport's httpx client must be created on the loop thread so
         # its async primitives bind to the right event loop.
-        self._client: SensCritique = self._call(
-            self._make_client(
-                user_agent=user_agent,
-                rate_limit=rate_limit,
-                retry=retry,
-                timeout=timeout,
-            )
-        )
+        self._client = self._call(make_client(**kwargs))
 
     @staticmethod
     async def _make_client(**kwargs: Any) -> SensCritique:
@@ -694,7 +705,8 @@ class SensCritiqueSync:
 
         ``franchise_id`` is :attr:`Franchise.id` from :meth:`work_details`, the
         ``/groupe/`` URL segment. A franchise spans universes: without a
-        ``universe`` filter, works of unmapped universes are skipped leniently.
+        ``universe`` filter, works of a universe id the library does not know
+        are skipped leniently.
         """
         return self._iterate(
             self._client.group_products(
@@ -914,6 +926,8 @@ class AuthenticatedSensCritiqueSync(SensCritiqueSync):
             sc.rate(451178, 8)
     """
 
+    _client: AuthenticatedSensCritique
+
     def __init__(
         self,
         *,
@@ -930,23 +944,14 @@ class AuthenticatedSensCritiqueSync(SensCritiqueSync):
         ``session=`` to restore a previously obtained :class:`Session`
         instead of calling :meth:`login` afterwards.
         """
-        self._loop = asyncio.new_event_loop()
-        self._thread = threading.Thread(
-            target=self._loop.run_forever,
-            name="senscritique-auth-sync",
-            daemon=True,
-        )
-        self._thread.start()
-        # The transport's httpx client must be created on the loop thread so
-        # its async primitives bind to the right event loop.
-        self._client: AuthenticatedSensCritique = self._call(
-            self._make_authenticated_client(
-                session=session,
-                user_agent=user_agent,
-                rate_limit=rate_limit,
-                retry=retry,
-                timeout=timeout,
-            )
+        self._start(
+            "senscritique-auth-sync",
+            self._make_authenticated_client,
+            session=session,
+            user_agent=user_agent,
+            rate_limit=rate_limit,
+            retry=retry,
+            timeout=timeout,
         )
 
     @staticmethod
@@ -1087,12 +1092,30 @@ class AuthenticatedSensCritiqueSync(SensCritiqueSync):
         """Unmark a work as currently in progress."""
         self._call(self._client.remove_current(work))
 
-    # -- writes: people -----------------------------------------------------
+    # -- writes: contacts -----------------------------------------------------
+
+    def like_contact(self, contact: int | str) -> None:
+        """Like a contact (a person, company or group)."""
+        self._call(self._client.like_contact(contact))
+
+    def unlike_contact(self, contact: int | str) -> None:
+        """Remove a like from a contact (a person, company or group)."""
+        self._call(self._client.unlike_contact(contact))
 
     def like_person(self, person: int | str) -> None:
-        """Like a person (or company/group)."""
-        self._call(self._client.like_person(person))
+        """Deprecated alias of :meth:`like_contact`."""
+        warnings.warn(
+            "like_person() is deprecated, use like_contact()",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self.like_contact(person)
 
     def unlike_person(self, person: int | str) -> None:
-        """Remove a like from a person (or company/group)."""
-        self._call(self._client.unlike_person(person))
+        """Deprecated alias of :meth:`unlike_contact`."""
+        warnings.warn(
+            "unlike_person() is deprecated, use unlike_contact()",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self.unlike_contact(person)

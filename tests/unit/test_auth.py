@@ -7,6 +7,7 @@ are being added in parallel by another change.
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 from typing import Any
@@ -253,8 +254,8 @@ async def test_write_methods_post_expected_operation_and_variables() -> None:
         await sc.unrecommend(451178)
         await sc.set_current(451178)
         await sc.remove_current(451178)
-        await sc.like_person(993)
-        await sc.unlike_person(993)
+        await sc.like_contact(993)
+        await sc.unlike_contact(993)
 
     assert done is True
     assert undone is False
@@ -469,3 +470,245 @@ async def test_mark_done_missing_payload_raises_parse_error() -> None:
         assert isinstance(sc, AuthenticatedSensCritique)
         with pytest.raises(ParseError):
             await sc.mark_done(451178)
+
+
+# -- re-login: serialization, reads, repeated expiry ---------------------------
+
+
+class FakeServer:
+    """Issues a fresh ``tok-N`` per SignIn and rejects tokens it has expired."""
+
+    def __init__(self, load_fixture: Any) -> None:
+        self._fixture = load_fixture
+        self.valid: set[str] = set()
+        self.operations: list[str] = []
+        self.reject_sign_in = False
+
+    def expire_all(self) -> None:
+        self.valid.clear()
+
+    @property
+    def sign_ins(self) -> int:
+        return self.operations.count("SignIn")
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        # Yield so concurrent callers interleave the way real network I/O does.
+        await asyncio.sleep(0)
+        operation = graphql_operation(request)
+        self.operations.append(operation)
+        if operation == "SignIn":
+            if self.reject_sign_in:
+                return httpx.Response(
+                    200, json=self._fixture("auth_error_invalid_credentials.json")
+                )
+            token = f"tok-{self.sign_ins}"
+            self.valid.add(token)
+            body = self._fixture("auth_login.json")
+            body["data"]["signInWithEmailAndPassword"]["userCookie"]["cookieRef"] = (
+                token
+            )
+            return httpx.Response(200, json=body)
+        if request.headers.get("authorization") not in self.valid:
+            return httpx.Response(
+                200, json=self._fixture("auth_error_unauthenticated.json")
+            )
+        if operation == "Me":
+            return httpx.Response(200, json=self._fixture("auth_me.json"))
+        return httpx.Response(200, json=self._fixture("user_profile.json"))
+
+
+@respx.mock
+async def test_concurrent_calls_after_expiry_trigger_one_login(
+    load_fixture: Any,
+) -> None:
+    server = FakeServer(load_fixture)
+    respx.post(GRAPHQL_URL).mock(side_effect=server)
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        await sc.login("user@example.com", "hunter2")
+        server.expire_all()
+        users = await asyncio.gather(*(sc.me() for _ in range(5)))
+    assert [u.id for u in users] == [2499911] * 5
+    assert server.sign_ins == 2
+    assert sc.session is None  # closed by the context manager
+
+
+@respx.mock
+async def test_second_expiry_after_a_relogin_logs_in_again(load_fixture: Any) -> None:
+    server = FakeServer(load_fixture)
+    respx.post(GRAPHQL_URL).mock(side_effect=server)
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        await sc.login("user@example.com", "hunter2")
+        server.expire_all()
+        await sc.me()
+        assert sc.session is not None and sc.session.token == "tok-2"
+        server.expire_all()
+        await sc.me()
+        assert sc.session is not None and sc.session.token == "tok-3"
+        await sc.me()
+    assert server.sign_ins == 3
+
+
+@respx.mock
+async def test_repeated_expiry_is_not_retried_more_than_once(
+    load_fixture: Any,
+) -> None:
+    route = respx.post(GRAPHQL_URL)
+    route.side_effect = [
+        httpx.Response(200, json=load_fixture("auth_login.json")),
+        httpx.Response(200, json=load_fixture("auth_error_unauthenticated.json")),
+        httpx.Response(200, json=load_fixture("auth_login.json")),
+        httpx.Response(200, json=load_fixture("auth_error_unauthenticated.json")),
+    ]
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        await sc.login("user@example.com", "hunter2")
+        with pytest.raises(SessionExpiredError):
+            await sc.me()
+    assert route.call_count == 4
+
+
+@respx.mock
+async def test_concurrent_calls_share_one_failed_relogin(load_fixture: Any) -> None:
+    server = FakeServer(load_fixture)
+    respx.post(GRAPHQL_URL).mock(side_effect=server)
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        await sc.login("user@example.com", "hunter2")
+        server.expire_all()
+        server.reject_sign_in = True
+        results = await asyncio.gather(
+            *(sc.me() for _ in range(4)), return_exceptions=True
+        )
+    assert all(isinstance(r, InvalidCredentialsError) for r in results)
+    assert server.sign_ins == 2  # the original login plus one rejected re-login
+
+
+@respx.mock
+async def test_a_later_call_retries_after_a_rejected_relogin(
+    load_fixture: Any,
+) -> None:
+    server = FakeServer(load_fixture)
+    respx.post(GRAPHQL_URL).mock(side_effect=server)
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        await sc.login("user@example.com", "hunter2")
+        server.expire_all()
+        server.reject_sign_in = True
+        with pytest.raises(InvalidCredentialsError):
+            await sc.me()
+        server.reject_sign_in = False
+        user = await sc.me()
+    assert user.id == 2499911
+    assert server.sign_ins == 3
+
+
+@respx.mock
+async def test_inherited_reads_map_auth_errors_and_relogin(load_fixture: Any) -> None:
+    server = FakeServer(load_fixture)
+    respx.post(GRAPHQL_URL).mock(side_effect=server)
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        await sc.login("user@example.com", "hunter2")
+        server.expire_all()
+        profile = await sc.user_profile("bbo8")
+    assert profile.username
+    assert server.operations == ["SignIn", "UserProfile", "SignIn", "UserProfile"]
+
+
+@respx.mock
+async def test_inherited_reads_raise_typed_error_without_credentials(
+    load_fixture: Any,
+) -> None:
+    route = respx.post(GRAPHQL_URL)
+    route.respond(json=load_fixture("auth_error_unauthenticated.json"))
+    async with make_client(session=STALE_SESSION) as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        with pytest.raises(SessionExpiredError):
+            await sc.user_profile("bbo8")
+    assert route.call_count == 1
+
+
+@respx.mock
+async def test_inherited_reads_work_with_no_session(load_fixture: Any) -> None:
+    route = respx.post(GRAPHQL_URL)
+    route.respond(json=load_fixture("user_profile.json"))
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        profile = await sc.user_profile("bbo8")
+    assert profile.username
+    assert "authorization" not in route.calls[0].request.headers
+
+
+# -- logout ------------------------------------------------------------------
+
+
+@respx.mock
+async def test_logout_clears_session_token_and_credentials(load_fixture: Any) -> None:
+    server = FakeServer(load_fixture)
+    route = respx.post(GRAPHQL_URL).mock(side_effect=server)
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        await sc.login("user@example.com", "hunter2")
+        await sc.logout()
+        assert sc.session is None
+
+        with pytest.raises(AuthenticationError):
+            await sc.wish(451178)
+        assert server.operations == ["SignIn"]
+
+        # Public reads carry no token and, with the credentials gone, an
+        # expiry error surfaces instead of a silent re-login.
+        server.expire_all()
+        with pytest.raises(SessionExpiredError):
+            await sc.user_profile("bbo8")
+    assert "authorization" not in route.calls[-1].request.headers
+    assert server.sign_ins == 1
+
+
+@respx.mock
+async def test_login_parse_failure_never_echoes_the_response(
+    load_fixture: Any,
+) -> None:
+    respx.post(GRAPHQL_URL).respond(text="not json cookieRef=secret-token")
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        with pytest.raises(ParseError) as excinfo:
+            await sc.login("user@example.com", "hunter2")
+    assert "secret-token" not in repr(excinfo.value.payload)
+    assert "secret-token" not in str(excinfo.value)
+    assert excinfo.value.__context__ is None
+
+
+@respx.mock
+async def test_login_non_string_cookie_ref_never_reaches_the_error() -> None:
+    payload = {
+        "userCookie": {"userId": 7, "cookieRef": {"leak": "secret-token"}},
+        "me": {"id": 7, "username": "u"},
+    }
+    respx.post(GRAPHQL_URL).respond(
+        json={"data": {"signInWithEmailAndPassword": payload}}
+    )
+    async with make_client() as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        with pytest.raises(ParseError) as excinfo:
+            await sc.login("user@example.com", "hunter2")
+    assert "secret-token" not in repr(excinfo.value)
+    assert excinfo.value.__cause__ is None
+
+
+@respx.mock
+async def test_like_person_is_a_deprecated_alias_for_like_contact() -> None:
+    route = respx.post(GRAPHQL_URL)
+    route.respond(json={"data": {"contactLike": {"id": 993}}})
+    async with make_client(session=STALE_SESSION) as sc:
+        assert isinstance(sc, AuthenticatedSensCritique)
+        with pytest.warns(DeprecationWarning, match="like_contact"):
+            await sc.like_person(993)
+        with pytest.warns(DeprecationWarning, match="unlike_contact"):
+            await sc.unlike_person(993)
+    assert [graphql_operation(c.request) for c in route.calls] == [
+        "ContactLike",
+        "ContactUnlike",
+    ]

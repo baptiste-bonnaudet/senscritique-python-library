@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime
 import json
+import pathlib
+import re
 from typing import Any
 
 import httpx
@@ -62,6 +64,39 @@ async def test_collection_paginates(load_fixture: Any) -> None:
     assert graphql_variables(route.calls[1].request)["offset"] == 2
     assert graphql_variables(route.calls[0].request)["universe"] == "movie"
     assert graphql_variables(route.calls[0].request)["action"] == "DONE"
+
+
+@respx.mock
+async def test_collection_keeps_comics_and_games() -> None:
+    page = {
+        "data": {
+            "user": {
+                "collection": {
+                    "total": 2,
+                    "products": [
+                        {
+                            "id": 25168109,
+                            "title": "Ces jours qui disparaissent",
+                            "universe": 6,
+                            "url": "/bd/ces_jours_qui_disparaissent/25168109",
+                        },
+                        {
+                            "id": 476646,
+                            "title": "The Witcher 3: Wild Hunt",
+                            "universe": 3,
+                            "url": "/jeuvideo/the_witcher_3_wild_hunt/476646",
+                        },
+                    ],
+                }
+            }
+        }
+    }
+    route = respx.post(GRAPHQL_URL)
+    route.respond(json=page)
+    async with make_client() as sc:
+        items = [item async for item in sc.collection("bbo8", Universe.COMIC_BOOK)]
+    assert [i.work.universe for i in items] == [Universe.COMIC_BOOK, Universe.GAME]
+    assert graphql_variables(route.calls[0].request)["universe"] == "comicBook"
 
 
 @respx.mock
@@ -222,10 +257,12 @@ async def test_autocomplete(load_fixture: Any) -> None:
     route.respond(json=load_fixture("autocomplete.json"))
     async with make_client() as sc:
         hits = await sc.autocomplete("spielberg", limit=6)
-    # The unmapped-universe comic (universe 6) and the empty product/contact
-    # item are both skipped leniently.
-    assert len(hits) == 2
-    person, film = hits
+    # The empty product/contact item is skipped leniently; the comic
+    # (universe 6) is kept.
+    assert len(hits) == 3
+    person, film, comic = hits
+    assert comic.work is not None
+    assert comic.work.universe is Universe.COMIC_BOOK
     assert person.work is None
     assert person.contact is not None
     assert person.contact.name == "Steven Spielberg"
@@ -241,7 +278,7 @@ async def test_autocomplete(load_fixture: Any) -> None:
 async def test_autocomplete_strict_raises(load_fixture: Any) -> None:
     respx.post(GRAPHQL_URL).respond(json=load_fixture("autocomplete.json"))
     async with make_client() as sc:
-        with pytest.raises(ParseError, match="unknown universe"):
+        with pytest.raises(ParseError, match="neither product nor contact"):
             await sc.autocomplete("spielberg", strict=True)
 
 
@@ -705,15 +742,32 @@ async def test_products_by_day(load_fixture: Any) -> None:
 
 
 @respx.mock
-async def test_group_products_skips_unmapped_universes(load_fixture: Any) -> None:
+async def test_group_products_keeps_every_mapped_universe(load_fixture: Any) -> None:
     route = respx.post(GRAPHQL_URL)
     route.respond(json=load_fixture("group_products.json"))
     async with make_client() as sc:
         # No total on this listing: a page shorter than page_size ends it.
         result = await sc.group_products_all(260, page_size=5)
     assert len(route.calls) == 1
-    # The Dune franchise spans universes; the game (3) and album (7) entries
-    # are unmapped and reported as skipped items.
+    # The Dune franchise spans movie, game (3) and album (7) entries.
+    assert [w.universe for w in result.items] == [
+        Universe.MOVIE,
+        Universe.GAME,
+        Universe.MUSIC_ALBUM,
+    ]
+    assert result.ok is True
+
+
+@respx.mock
+async def test_group_products_skips_unknown_universes(load_fixture: Any) -> None:
+    payload = load_fixture("group_products.json")
+    items = payload["data"]["groupProducts"]["items"]
+    items[1]["universe"] = 99
+    items[2]["universe"] = 5
+    route = respx.post(GRAPHQL_URL)
+    route.respond(json=payload)
+    async with make_client() as sc:
+        result = await sc.group_products_all(260, page_size=5)
     assert [w.id for w in result.items] == [73299785]
     assert len(result.errors) == 2
     assert result.ok is False
@@ -724,8 +778,10 @@ async def test_group_products_skips_unmapped_universes(load_fixture: Any) -> Non
 
 @respx.mock
 async def test_group_products_strict_raises(load_fixture: Any) -> None:
+    payload = load_fixture("group_products.json")
+    payload["data"]["groupProducts"]["items"][1]["universe"] = 99
     route = respx.post(GRAPHQL_URL)
-    route.respond(json=load_fixture("group_products.json"))
+    route.respond(json=payload)
     async with make_client() as sc:
         with pytest.raises(ParseError):
             _ = [
@@ -750,7 +806,7 @@ async def test_group_products_walks_full_pages(load_fixture: Any) -> None:
         works = [work async for work in sc.group_products(260, page_size=3)]
     # A full page asks for the next one; the empty page ends the walk.
     assert len(route.calls) == 2
-    assert [w.id for w in works] == [73299785]
+    assert [w.id for w in works] == [73299785, 50504732, 115212483]
     assert graphql_variables(route.calls[1].request)["offset"] == 3
 
 
@@ -951,3 +1007,9 @@ async def test_search_contacts_strict_raises(load_fixture: Any) -> None:
     async with make_client() as sc:
         with pytest.raises(ParseError):
             await sc.search_contacts("murnau", strict=True)
+
+
+def test_reads_reach_the_transport_only_through_the_graphql_seam() -> None:
+    source = pathlib.Path(__file__).parents[2] / "src" / "senscritique" / "client.py"
+    calls = re.findall(r"_transport\.graphql\(", source.read_text())
+    assert len(calls) == 1

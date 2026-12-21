@@ -203,8 +203,8 @@ def test_sync_auth_writes(load_fixture: Any) -> None:
         sc.unrecommend(451178)
         sc.set_current(451178)
         sc.remove_current(451178)
-        sc.like_person(993)
-        sc.unlike_person(993)
+        sc.like_contact(993)
+        sc.unlike_contact(993)
 
 
 def test_sync_auth_rate_invalid_rating_raises() -> None:
@@ -270,3 +270,21 @@ def test_sync_auth_logout_clears_session(load_fixture: Any) -> None:
         assert sc.session is not None
         sc.logout()
         assert sc.session is None
+
+
+@respx.mock
+def test_sync_like_person_is_a_deprecated_alias_for_like_contact(
+    load_fixture: Any,
+) -> None:
+    route = respx.post(GRAPHQL_URL)
+    route.side_effect = [
+        httpx.Response(200, json=load_fixture("auth_login.json")),
+        httpx.Response(200, json={"data": {"contactLike": {"id": 993}}}),
+        httpx.Response(200, json={"data": {"contactUnlike": {"id": 993}}}),
+    ]
+    with make_auth_sync_client() as sc:
+        sc.login("user@example.com", "hunter2")
+        with pytest.warns(DeprecationWarning, match="like_contact"):
+            sc.like_person(993)
+        with pytest.warns(DeprecationWarning, match="unlike_contact"):
+            sc.unlike_person(993)
