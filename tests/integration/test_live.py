@@ -55,6 +55,20 @@ async def test_collection_first_page(client: SensCritique) -> None:
         assert item.work.universe is Universe.MOVIE
 
 
+async def test_collection_keeps_comics_and_games(client: SensCritique) -> None:
+    comics = await client.collection_all(
+        USERNAME, Universe.COMIC_BOOK, CollectionAction.DONE, page_size=5
+    )
+    games = await client.collection_all(
+        USERNAME, Universe.GAME, CollectionAction.DONE, page_size=10
+    )
+    assert comics.ok and games.ok
+    assert comics.items
+    assert all(i.work.universe is Universe.COMIC_BOOK for i in comics.items)
+    assert games.items
+    assert all(i.work.universe is Universe.GAME for i in games.items)
+
+
 async def test_unknown_user(client: SensCritique) -> None:
     with pytest.raises(UserNotFoundError):
         async for _ in client.collection("no_such_user_senscritique_x9"):
