@@ -46,7 +46,7 @@ is a `Contact` (`id`, `name`, `url`, more fields exist, see people docs).
 
 ## Notes
 
-- `universe` in `product` is numeric, as everywhere in responses. Hits from
-  universes the library does not map yet (see `ROADMAP.md`) are skipped
-  leniently like any malformed item.
+- `universe` in `product` is numeric, as everywhere in responses. Hits with a
+  universe id the library does not know (for example 5, a TV season) are
+  skipped leniently like any malformed item.
 - Contacts appear regardless of the `universe` filter.

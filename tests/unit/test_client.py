@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime
 import json
+import pathlib
+import re
 from typing import Any
 
 import httpx
@@ -1005,3 +1007,9 @@ async def test_search_contacts_strict_raises(load_fixture: Any) -> None:
     async with make_client() as sc:
         with pytest.raises(ParseError):
             await sc.search_contacts("murnau", strict=True)
+
+
+def test_reads_reach_the_transport_only_through_the_graphql_seam() -> None:
+    source = pathlib.Path(__file__).parents[2] / "src" / "senscritique" / "client.py"
+    calls = re.findall(r"_transport\.graphql\(", source.read_text())
+    assert len(calls) == 1

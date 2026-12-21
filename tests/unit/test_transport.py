@@ -219,3 +219,32 @@ async def test_auth_header_reaches_a_configured_graphql_endpoint() -> None:
         transport.set_auth_token("tok")
         await transport.graphql("Op", "query Op { ok }", {})
     assert route.calls[0].request.headers["authorization"] == "tok"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://senscritique.com/page",
+        "https://api.senscritique.com/page",
+        "https://WWW.SenScritique.com:443/page",
+    ],
+)
+@respx.mock
+async def test_auth_header_goes_to_other_senscritique_hosts(url: str) -> None:
+    route = respx.get(url).respond(text="hi")
+    async with make_transport(FakeTime()) as transport:
+        transport.set_auth_token("tok")
+        await transport.get_text(url)
+    assert route.calls[0].request.headers["authorization"] == "tok"
+
+
+@respx.mock
+async def test_auth_header_is_dropped_when_redirected_to_a_foreign_host() -> None:
+    respx.get("https://www.senscritique.com/go").respond(
+        302, headers={"Location": "https://evil.example/landing"}
+    )
+    landing = respx.get("https://evil.example/landing").respond(text="hi")
+    async with make_transport(FakeTime()) as transport:
+        transport.set_auth_token("tok")
+        await transport.get_text("https://www.senscritique.com/go")
+    assert "authorization" not in landing.calls[0].request.headers

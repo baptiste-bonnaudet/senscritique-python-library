@@ -39,10 +39,8 @@ class Universe(StrEnum):
 
 # Numeric ids as returned by the GraphQL API (Product.universe) and used in
 # site URLs (?universe=N). movie=1 and tvShow=4 come from the s2l contract;
-# book=2 verified live via searchProductExplorer (2026-07); game=3,
-# comicBook=6, musicAlbum=7 and musicTrack=8 verified live (2026-07-29 probes,
-# and a collection read on 2026-12-21 that returned id 3 and 6 items under
-# the ``game`` and ``comicBook`` filters). Id 5 is a TV season, unmapped.
+# the others verified live (see docs/api/README.md). Id 5 is a TV season,
+# unmapped.
 _UNIVERSE_IDS: dict[Universe, int] = {
     Universe.MOVIE: 1,
     Universe.BOOK: 2,
