@@ -29,7 +29,14 @@ from senscritique._parse import (
 def test_universe_from_number() -> None:
     assert universe_from_number(1) is Universe.MOVIE
     assert universe_from_number(2) is Universe.BOOK
+    assert universe_from_number(3) is Universe.GAME
     assert universe_from_number(4) is Universe.TV_SHOW
+    assert universe_from_number(6) is Universe.COMIC_BOOK
+    assert universe_from_number(7) is Universe.MUSIC_ALBUM
+    assert universe_from_number(8) is Universe.MUSIC_TRACK
+    # Id 5 is a TV season, which is not a universe.
+    with pytest.raises(ParseError):
+        universe_from_number(5)
     with pytest.raises(ParseError):
         universe_from_number(99)
     with pytest.raises(ParseError):
@@ -158,6 +165,26 @@ def test_parse_contact_details_minimal() -> None:
         parse_contact_details({"id": 1})
 
 
+def test_parse_work_summary_maps_a_comic() -> None:
+    work = parse_work_summary(
+        {
+            "id": 25168109,
+            "title": "Ces jours qui disparaissent",
+            "universe": 6,
+            "url": "/bd/ces_jours_qui_disparaissent/25168109",
+        }
+    )
+    assert work.universe is Universe.COMIC_BOOK
+
+
+def test_parse_collection_item_keeps_a_comic() -> None:
+    item = parse_collection_item(
+        {"id": 25168109, "title": "Ces jours qui disparaissent", "universe": 6},
+        CollectionAction.DONE,
+    )
+    assert item.work.universe is Universe.COMIC_BOOK
+
+
 def test_parse_contact_details_drops_unmapped_best_products() -> None:
     contact = parse_contact_details(
         {
@@ -166,7 +193,7 @@ def test_parse_contact_details_drops_unmapped_best_products() -> None:
             "profession": ["directors", None, ""],
             "bestProducts": [
                 {"id": 2, "title": "A movie", "universe": 1},
-                {"id": 3, "title": "An album", "universe": 7},
+                {"id": 3, "title": "A season", "universe": 5},
             ],
         }
     )
@@ -189,7 +216,7 @@ def test_parse_discovery_keeps_similar_and_tolerates_gaps() -> None:
             "popularProduct": {
                 "product": {"id": 3, "title": "Popular", "universe": 1},
                 # An unmapped-universe suggestion must not kill the pick.
-                "similarProduct": {"id": 4, "title": "Album", "universe": 7},
+                "similarProduct": {"id": 4, "title": "Season", "universe": 5},
             },
         }
     )

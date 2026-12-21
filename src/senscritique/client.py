@@ -1222,8 +1222,8 @@ class SensCritique:
 
         ``franchise_id`` is :attr:`Franchise.id` from
         :meth:`work_details` (the ``/groupe/`` URL segment). A franchise spans
-        universes: without a ``universe`` filter, works of unmapped universes
-        (games, albums...) are skipped leniently.
+        universes: without a ``universe`` filter, works of a universe id the
+        library does not know are skipped leniently.
         """
         payloads = self._group_product_payloads(
             franchise_id, universe, order, page_size

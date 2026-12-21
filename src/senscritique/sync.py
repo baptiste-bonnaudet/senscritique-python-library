@@ -694,7 +694,8 @@ class SensCritiqueSync:
 
         ``franchise_id`` is :attr:`Franchise.id` from :meth:`work_details`, the
         ``/groupe/`` URL segment. A franchise spans universes: without a
-        ``universe`` filter, works of unmapped universes are skipped leniently.
+        ``universe`` filter, works of a universe id the library does not know
+        are skipped leniently.
         """
         return self._iterate(
             self._client.group_products(

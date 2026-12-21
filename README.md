@@ -5,8 +5,9 @@ built on its public GraphQL API. The default client is read-only (collections,
 search, work details, topcharts, reviews) and needs no credentials; an opt-in
 authenticated client adds writes. No scraping, no persistence.
 
-Movies and TV shows are the primary targets; books are supported to prove the
-design is not movie-shaped. Full seven-universe support is the eventual goal.
+Movies and TV shows are the primary targets. Books, video games, comics,
+albums and tracks are mapped too, so no item of a collection is dropped for
+belonging to one.
 
 ## Install
 

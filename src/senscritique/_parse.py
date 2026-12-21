@@ -119,8 +119,8 @@ def _snippet(payload: Any) -> Any:
 def parse_work_summary(payload: dict[str, Any]) -> WorkSummary:
     """A ``Product`` node from a listing into a :class:`WorkSummary`.
 
-    Raises :class:`ParseError` for a work of a universe the library does not
-    map yet, which is how bulk reads skip games and comics leniently.
+    Raises :class:`ParseError` for a work of a universe id the library does not
+    map, which is how bulk reads skip such items leniently.
     """
     try:
         return WorkSummary(
