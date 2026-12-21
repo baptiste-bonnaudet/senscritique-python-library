@@ -1,7 +1,7 @@
 FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 
 # Tag plus digest: the digest pins the bytes, the tag lets Dependabot propose bumps.
-FROM mcr.microsoft.com/devcontainers/python:3.14-bookworm@sha256:6ed8a83ed447d20613b2a7160c710f70426c41f904da9a6c3a546c4c9f30f303
+FROM mcr.microsoft.com/devcontainers/python:3.15-bookworm@sha256:b8311f1315c58c26a06e05fb44fe3f649e1df1ecceb86646d8b9f6a95c94ad07
 
 # Firewall tooling (iptables/ipset/dig/aggregate) plus basics for dev and probes.
 RUN apt-get update && apt-get install -y --no-install-recommends \
