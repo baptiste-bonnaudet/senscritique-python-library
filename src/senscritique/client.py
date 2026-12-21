@@ -155,6 +155,16 @@ class SensCritique:
         """
         await self._transport.aclose()
 
+    async def _graphql(
+        self, operation: str, query: str, variables: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Run one GraphQL operation; every read goes through here.
+
+        The seam the authenticated subclass overrides to map auth error codes
+        and re-login, so inherited reads behave like its own.
+        """
+        return await self._transport.graphql(operation, query, variables)
+
     # -- collection ---------------------------------------------------------
 
     @staticmethod
@@ -255,7 +265,7 @@ class SensCritique:
     ) -> AsyncIterator[dict[str, Any]]:
         offset = 0
         while True:
-            data = await self._transport.graphql(
+            data = await self._graphql(
                 "UserCollection",
                 COLLECTION,
                 {
@@ -286,9 +296,7 @@ class SensCritique:
 
         Raises :class:`UserNotFoundError` for unknown usernames.
         """
-        data = await self._transport.graphql(
-            "UserProfile", USER_PROFILE, {"username": username}
-        )
+        data = await self._graphql("UserProfile", USER_PROFILE, {"username": username})
         user = data.get("user")
         if user is None:
             raise UserNotFoundError(username)
@@ -303,7 +311,7 @@ class SensCritique:
         strict: bool = False,
     ) -> list[UserSearchHit]:
         """Search user accounts by name."""
-        data = await self._transport.graphql(
+        data = await self._graphql(
             "SearchUsers",
             USER_SEARCH,
             {"query": query, "limit": limit, "offset": offset},
@@ -342,7 +350,7 @@ class SensCritique:
                     "termValues": [coerce_universe(universe).value],
                 }
             )
-        data = await self._transport.graphql(
+        data = await self._graphql(
             "SearchProducts",
             SEARCH,
             {"query": query, "offset": offset, "limit": limit, "filters": filters},
@@ -376,7 +384,7 @@ class SensCritique:
         variables: dict[str, Any] = {"keywords": keywords, "limit": limit}
         if universe is not None:
             variables["universe"] = coerce_universe(universe).value
-        data = await self._transport.graphql("Autocomplete", AUTOCOMPLETE, variables)
+        data = await self._graphql("Autocomplete", AUTOCOMPLETE, variables)
         payload = data.get("searchAutocomplete") or {}
         hits: list[AutocompleteHit] = []
         for item in payload.get("items") or []:
@@ -396,7 +404,7 @@ class SensCritique:
     async def work_details(self, id_or_url: int | str) -> WorkDetails:
         """Fetch details for one work by numeric id or SensCritique URL."""
         work_id = extract_numeric_id(id_or_url, kind="work")
-        data = await self._transport.graphql(
+        data = await self._graphql(
             "WorkDetails",
             WORK_DETAILS,
             {"id": work_id, "seasonsLimit": DEFAULT_SEASONS_LIMIT},
@@ -422,7 +430,7 @@ class SensCritique:
     ) -> AsyncIterator[dict[str, Any]]:
         offset = 0
         while True:
-            data = await self._transport.graphql(
+            data = await self._graphql(
                 operation,
                 query,
                 {**variables, "id": work_id, "limit": page_size, "offset": offset},
@@ -502,7 +510,7 @@ class SensCritique:
         """
         offset = 0
         while True:
-            data = await self._transport.graphql(
+            data = await self._graphql(
                 operation,
                 query,
                 {**variables, "limit": page_size, "offset": offset},
@@ -629,9 +637,7 @@ class SensCritique:
     async def list_details(self, id_or_url: int | str) -> ListSummary:
         """Fetch a list's metadata (label, author, counts) without items."""
         list_id = extract_numeric_id(id_or_url, kind="list")
-        data = await self._transport.graphql(
-            "ListDetails", LIST_DETAILS, {"id": list_id}
-        )
+        data = await self._graphql("ListDetails", LIST_DETAILS, {"id": list_id})
         payload = data.get("userList")
         if payload is None:
             raise ParseError(
@@ -645,7 +651,7 @@ class SensCritique:
     ) -> AsyncIterator[dict[str, Any]]:
         offset = 0
         while True:
-            data = await self._transport.graphql(
+            data = await self._graphql(
                 "ListItems",
                 LIST_ITEMS,
                 {"id": list_id, "limit": page_size, "offset": offset},
@@ -700,7 +706,7 @@ class SensCritique:
         strict: bool = False,
     ) -> list[ListSearchHit]:
         """Search lists by title."""
-        data = await self._transport.graphql(
+        data = await self._graphql(
             "SearchLists",
             LIST_SEARCH,
             {"query": query, "limit": limit, "offset": offset},
@@ -726,7 +732,7 @@ class SensCritique:
 
         Use :meth:`list_items` with the returned id to read its entries.
         """
-        data = await self._transport.graphql(
+        data = await self._graphql(
             "GetTop10", TOP10_LIST, {"universe": coerce_universe(universe).value}
         )
         payload = data.get("getTop10")
@@ -739,9 +745,7 @@ class SensCritique:
     async def poll(self, id_or_url: int | str) -> PollSummary:
         """Fetch a poll's metadata without its ranked works."""
         poll_id = extract_numeric_id(id_or_url, kind="poll")
-        data = await self._transport.graphql(
-            "PollDetails", POLL_DETAILS, {"id": poll_id}
-        )
+        data = await self._graphql("PollDetails", POLL_DETAILS, {"id": poll_id})
         payload = data.get("poll")
         if payload is None:
             raise ParseError(
@@ -756,7 +760,7 @@ class SensCritique:
         # Poll.products exposes no total; stop on the first short page.
         offset = 0
         while True:
-            data = await self._transport.graphql(
+            data = await self._graphql(
                 "PollWorks",
                 POLL_WORKS,
                 {"id": poll_id, "limit": page_size, "offset": offset},
@@ -802,7 +806,7 @@ class SensCritique:
 
     async def top_polls(self, *, strict: bool = False) -> list[PollSummary]:
         """Fetch the currently featured polls."""
-        data = await self._transport.graphql("TopPolls", TOP_POLLS, {})
+        data = await self._graphql("TopPolls", TOP_POLLS, {})
         return self._parse_poll_list(data.get("topPolls") or [], strict)
 
     async def polls(
@@ -825,7 +829,7 @@ class SensCritique:
             variables["universe"] = coerce_universe(universe).value
         if sort_by is not None:
             variables["sortBy"] = sort_by
-        data = await self._transport.graphql("PollsList", POLLS, variables)
+        data = await self._graphql("PollsList", POLLS, variables)
         payload = data.get("polls") or {}
         return self._parse_poll_list(payload.get("items") or [], strict)
 
@@ -851,7 +855,7 @@ class SensCritique:
         strict: bool = False,
     ) -> list[PollSearchHit]:
         """Search polls by title."""
-        data = await self._transport.graphql(
+        data = await self._graphql(
             "SearchPolls",
             POLL_SEARCH,
             {"query": query, "limit": limit, "offset": offset},
@@ -893,7 +897,7 @@ class SensCritique:
         }
         if limit is not None:
             variables["limit"] = limit
-        data = await self._transport.graphql("Top", TOPCHART, variables)
+        data = await self._graphql("Top", TOPCHART, variables)
         entries: list[TopChartEntry] = []
         for index, payload in enumerate(data.get("top") or []):
             try:
@@ -920,7 +924,7 @@ class SensCritique:
         ``UserCollectionItem.review_url``).
         """
         review_id = extract_numeric_id(url_or_id, kind="review")
-        data = await self._transport.graphql("ReviewById", REVIEW, {"id": review_id})
+        data = await self._graphql("ReviewById", REVIEW, {"id": review_id})
         payload = data.get("review")
         if payload is None:
             raise ParseError(
@@ -939,7 +943,7 @@ class SensCritique:
         Genre ids (never labels) are what :meth:`genre_products` and the
         ``genre_id`` collection filter expect; ids differ per universe.
         """
-        data = await self._transport.graphql(
+        data = await self._graphql(
             "Genres", GENRES, {"universe": coerce_universe(universe).value}
         )
         genres: list[Genre] = []
@@ -1255,7 +1259,7 @@ class SensCritique:
         Ids feed :meth:`streaming_explorer` and match
         :attr:`Provider.provider_id` on work details.
         """
-        data = await self._transport.graphql("Providers", PROVIDERS, {})
+        data = await self._graphql("Providers", PROVIDERS, {})
         providers: list[StreamingProvider] = []
         for payload in data.get("providers") or []:
             try:
@@ -1389,9 +1393,7 @@ class SensCritique:
             variables["type"] = DiscoveryType(type).value
         if excluded_ids is not None:
             variables["excludedProductIds"] = list(excluded_ids)
-        data = await self._transport.graphql(
-            "DiscoverProducts", DISCOVER_PRODUCTS, variables
-        )
+        data = await self._graphql("DiscoverProducts", DISCOVER_PRODUCTS, variables)
         payload = data.get("discoverProducts")
         if payload is None:
             raise ParseError("no discoverProducts in response", payload=data)
@@ -1406,7 +1408,7 @@ class SensCritique:
         :meth:`autocomplete` and :meth:`search_contacts`.
         """
         contact_id = extract_numeric_id(id_or_url, kind="contact")
-        data = await self._transport.graphql("Contact", CONTACT, {"id": contact_id})
+        data = await self._graphql("Contact", CONTACT, {"id": contact_id})
         payload = data.get("contact")
         if payload is None:
             raise ParseError(
@@ -1423,7 +1425,7 @@ class SensCritique:
     ) -> AsyncIterator[dict[str, Any]]:
         offset = 0
         while True:
-            data = await self._transport.graphql(
+            data = await self._graphql(
                 "ContactProducts",
                 CONTACT_PRODUCTS,
                 {
@@ -1515,7 +1517,7 @@ class SensCritique:
         strict: bool = False,
     ) -> list[ContactSearchHit]:
         """Search people (and companies, labels, studios) by name."""
-        data = await self._transport.graphql(
+        data = await self._graphql(
             "SearchContacts",
             CONTACT_SEARCH,
             {"query": query, "limit": limit, "offset": offset},
