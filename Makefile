@@ -28,7 +28,7 @@ check: lint typecheck test ## Run lint, type checks and tests
 test-integration: ## Run the live integration tests (hits SensCritique)
 	uv run pytest tests/integration -m integration --no-cov
 
-test-integration-auth: ## Run the live authenticated read-write tests (writes to a real profile; needs SENSCRITIQUE_EMAIL/SENSCRITIQUE_PASSWORD, see .env.example)
+test-integration-auth: ## Run the live authenticated read-write tests (writes to a real profile; needs SENSCRITIQUE_EMAIL and SENSCRITIQUE_PASSWORD in the environment)
 	uv run pytest tests/integration/test_live_auth.py -m "integration and auth" --no-cov
 
 release: ## Cut a release (usage: make release version=0.2.0)

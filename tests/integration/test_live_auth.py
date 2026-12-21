@@ -2,10 +2,8 @@
 
 Marked ``integration`` and ``auth``. Skipped entirely, at module level,
 whenever ``SENSCRITIQUE_EMAIL`` / ``SENSCRITIQUE_PASSWORD`` are not set in
-the environment (loaded either from the real environment or from a
-gitignored ``.env`` at the repo root, via ``tests/integration/conftest.py``;
-see ``.env.example``). Never runs in default CI. Run manually with
-``make test-integration-auth``.
+the process environment; credentials are never read from a file. Never runs
+in default CI. Run manually with ``make test-integration-auth``.
 
 This exercises real writes against a real profile. Every write test undoes
 what it did in a ``try``/``finally`` teardown that runs even on failure, and
@@ -31,14 +29,11 @@ _PASSWORD = os.environ.get("SENSCRITIQUE_PASSWORD")
 if not _EMAIL or not _PASSWORD:
     pytest.skip(
         "SENSCRITIQUE_EMAIL / SENSCRITIQUE_PASSWORD not set: skipping the "
-        "live authenticated suite (it writes to a real profile). "
-        "See .env.example.",
+        "live authenticated suite (it writes to a real profile).",
         allow_module_level=True,
     )
 
-# Imports of names that only exist once the authenticated client is wired up
-# come after the skip guard above, so a missing env stays a clean skip even
-# if the rest of the package is mid-change.
+# Imported after the skip guard so a missing env stays a clean skip.
 from senscritique import (  # noqa: E402
     AuthenticatedSensCritique,
     AuthenticatedUser,
@@ -69,7 +64,7 @@ VERSUS_USERNAME = "vsv"
 
 RATING = 7
 # setProductDateDone interprets "YYYY-MM-DD" in Europe/Paris and the library
-# does not correct for it (see AUTH_SPEC.md and auth.py's docstring):
+# does not correct for it (see docs/api/auth.md and auth.py's docstring):
 # sending a date reads back one calendar day earlier in UTC.
 DATE_SENT = datetime.date(2024, 3, 15)
 DATE_EXPECTED = DATE_SENT - datetime.timedelta(days=1)
