@@ -178,9 +178,7 @@ def test_sync_auth_writes(load_fixture: Any) -> None:
         httpx.Response(
             200,
             json={
-                "data": {
-                    "productDone": {"success": True, "hasFinishedSeason": False}
-                }
+                "data": {"productDone": {"success": True, "hasFinishedSeason": False}}
             },
         ),
         httpx.Response(200, json={"data": {"productUndone": {"success": True}}}),

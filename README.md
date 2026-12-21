@@ -27,6 +27,7 @@ Async (the core API):
 import asyncio
 from senscritique import SensCritique, Universe
 
+
 async def main() -> None:
     async with SensCritique() as sc:
         # Paginated collection as an async iterator
@@ -43,6 +44,7 @@ async def main() -> None:
         top = await sc.topchart(Universe.MOVIE)  # the "Top 111"
         if result.items and result.items[0].review_url:
             review = await sc.review(result.items[0].review_url)
+
 
 asyncio.run(main())
 ```
@@ -107,6 +109,7 @@ opt-in import; nothing about it changes the client above.
 import asyncio
 from senscritique import AuthenticatedSensCritique
 
+
 async def main() -> None:
     async with AuthenticatedSensCritique() as sc:
         await sc.login("user@example.com", "hunter2")
@@ -114,6 +117,7 @@ async def main() -> None:
         await sc.wish(498012)
         me = await sc.me()
         print(me.username, me.email_validated)
+
 
 asyncio.run(main())
 ```

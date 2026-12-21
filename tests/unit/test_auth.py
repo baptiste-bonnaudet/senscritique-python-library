@@ -134,9 +134,7 @@ async def test_login_unrelated_graphql_error_passes_through() -> None:
     """A GraphQL error with no auth/ or list/ code stays a plain GraphQLError."""
     respx.post(GRAPHQL_URL).respond(
         json={
-            "errors": [
-                {"message": "boom", "extensions": {"code": "internal/boom"}}
-            ],
+            "errors": [{"message": "boom", "extensions": {"code": "internal/boom"}}],
             "data": None,
         }
     )
@@ -223,9 +221,7 @@ async def test_write_methods_post_expected_operation_and_variables() -> None:
         httpx.Response(
             200,
             json={
-                "data": {
-                    "productDone": {"success": True, "hasFinishedSeason": False}
-                }
+                "data": {"productDone": {"success": True, "hasFinishedSeason": False}}
             },
         ),
         httpx.Response(

@@ -203,9 +203,7 @@ class AuthenticatedSensCritique(SensCritique):
         )
         payload = data.get("signInWithEmailAndPassword")
         if payload is None:
-            raise ParseError(
-                "no signInWithEmailAndPassword in response", payload=data
-            )
+            raise ParseError("no signInWithEmailAndPassword in response", payload=data)
         session = parse_session(payload)
         self._session = session
         self._email = email
@@ -254,9 +252,7 @@ class AuthenticatedSensCritique(SensCritique):
             raise ParseError("no versus in response", payload=data)
         return parse_versus(payload)
 
-    async def list_items_minimal(
-        self, list_: int | str
-    ) -> tuple[ListItemMinimal, ...]:
+    async def list_items_minimal(self, list_: int | str) -> tuple[ListItemMinimal, ...]:
         """Fetch a list's items in the minimal, author-only shape.
 
         Author-only: someone else's list, even a public one, raises
