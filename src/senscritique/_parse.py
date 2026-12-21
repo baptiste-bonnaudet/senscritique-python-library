@@ -757,7 +757,12 @@ def parse_session(payload: dict[str, Any]) -> Session:
     ``dateExpiration`` comes back space-separated with no timezone marker
     (``"2026-09-19 01:27:55"``); when it fails to parse, ``expires_at`` stays
     ``None`` rather than guessing.
+
+    A malformed payload raises a :class:`ParseError` with a fixed message, no
+    payload and no chained cause: pydantic's validation errors echo the
+    offending input, which here may be the session token.
     """
+    session: Session | None = None
     try:
         cookie = payload.get("userCookie") or {}
         me = payload.get("me") or {}
@@ -773,14 +778,17 @@ def parse_session(payload: dict[str, Any]) -> Session:
                 expires_at = parse_datetime(raw_expiration)
             except ParseError:
                 expires_at = None
-        return Session(
+        session = Session(
             token=token,
             user_id=user_id,
             username=username,
             expires_at=expires_at,
         )
-    except (KeyError, TypeError, ValidationError) as exc:
-        raise ParseError(f"invalid session payload: {exc}", payload=None) from exc
+    except (KeyError, TypeError, AttributeError, ValidationError):
+        pass
+    if session is None:
+        raise ParseError("invalid session payload", payload=None)
+    return session
 
 
 def parse_authenticated_user(payload: dict[str, Any]) -> AuthenticatedUser:
