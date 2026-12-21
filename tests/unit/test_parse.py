@@ -19,6 +19,7 @@ from senscritique._parse import (
     parse_genre,
     parse_paris_date,
     parse_review,
+    parse_session,
     parse_streaming_provider,
     parse_work_details,
     parse_work_summary,
@@ -29,7 +30,14 @@ from senscritique._parse import (
 def test_universe_from_number() -> None:
     assert universe_from_number(1) is Universe.MOVIE
     assert universe_from_number(2) is Universe.BOOK
+    assert universe_from_number(3) is Universe.GAME
     assert universe_from_number(4) is Universe.TV_SHOW
+    assert universe_from_number(6) is Universe.COMIC_BOOK
+    assert universe_from_number(7) is Universe.MUSIC_ALBUM
+    assert universe_from_number(8) is Universe.MUSIC_TRACK
+    # Id 5 is a TV season, which is not a universe.
+    with pytest.raises(ParseError):
+        universe_from_number(5)
     with pytest.raises(ParseError):
         universe_from_number(99)
     with pytest.raises(ParseError):
@@ -57,6 +65,24 @@ def test_parse_date_zero_filled_components_are_unknown() -> None:
     assert parse_date("1970-00-00") is None
     assert parse_date("1965-06-00") is None
     assert parse_date("1970-00-00T00:00:00Z") is None
+    # A known day under an unknown month is still not a calendar date.
+    assert parse_date("1970-00-15") is None
+    assert parse_date("1970-00-31T00:00:00Z") is None
+    assert parse_date("2021-03-00") is None
+    assert parse_date("0000-00-00") is None
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "1970", "1970-1-5", "2021-13-01", "2021-02-30", "0000-01-01", 1970, 20210314],
+)
+def test_parse_date_rejects_what_is_not_a_date(value: object) -> None:
+    with pytest.raises(ParseError, match="unparseable date"):
+        parse_date(value)
+
+
+def test_parse_date_keeps_the_leading_date_of_a_timestamp() -> None:
+    assert parse_date("2021-03-14T23:59:59+02:00") == datetime.date(2021, 3, 14)
 
 
 def test_parse_datetime() -> None:
@@ -158,6 +184,26 @@ def test_parse_contact_details_minimal() -> None:
         parse_contact_details({"id": 1})
 
 
+def test_parse_work_summary_maps_a_comic() -> None:
+    work = parse_work_summary(
+        {
+            "id": 25168109,
+            "title": "Ces jours qui disparaissent",
+            "universe": 6,
+            "url": "/bd/ces_jours_qui_disparaissent/25168109",
+        }
+    )
+    assert work.universe is Universe.COMIC_BOOK
+
+
+def test_parse_collection_item_keeps_a_comic() -> None:
+    item = parse_collection_item(
+        {"id": 25168109, "title": "Ces jours qui disparaissent", "universe": 6},
+        CollectionAction.DONE,
+    )
+    assert item.work.universe is Universe.COMIC_BOOK
+
+
 def test_parse_contact_details_drops_unmapped_best_products() -> None:
     contact = parse_contact_details(
         {
@@ -166,7 +212,7 @@ def test_parse_contact_details_drops_unmapped_best_products() -> None:
             "profession": ["directors", None, ""],
             "bestProducts": [
                 {"id": 2, "title": "A movie", "universe": 1},
-                {"id": 3, "title": "An album", "universe": 7},
+                {"id": 3, "title": "A season", "universe": 5},
             ],
         }
     )
@@ -189,7 +235,7 @@ def test_parse_discovery_keeps_similar_and_tolerates_gaps() -> None:
             "popularProduct": {
                 "product": {"id": 3, "title": "Popular", "universe": 1},
                 # An unmapped-universe suggestion must not kill the pick.
-                "similarProduct": {"id": 4, "title": "Album", "universe": 7},
+                "similarProduct": {"id": 4, "title": "Season", "universe": 5},
             },
         }
     )
@@ -204,3 +250,35 @@ def test_parse_discovery_empty_slots() -> None:
     discovery = parse_discovery({"freshProduct": None, "popularProduct": {}})
     assert discovery.fresh is None
     assert discovery.popular is None
+
+
+def _session_payload(**cookie: object) -> dict[str, object]:
+    return {
+        "userCookie": {"userId": 7, "cookieRef": "tok", **cookie},
+        "me": {"id": 7, "username": "bbo8-dev"},
+    }
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        _session_payload(cookieRef=123456789),
+        _session_payload(cookieRef={"leak": "s3cret-value"}),
+        _session_payload(cookieRef=["s3cret-value"]),
+        {"userCookie": "s3cret-value", "me": {"id": 7, "username": "u"}},
+        {"userCookie": {"cookieRef": "s3cret-value", "userId": 7}, "me": "x"},
+        {"userCookie": {"cookieRef": "s3cret-value"}, "me": {"username": "u"}},
+    ],
+)
+def test_parse_session_error_carries_no_session_material(
+    payload: dict[str, object],
+) -> None:
+    with pytest.raises(ParseError) as excinfo:
+        parse_session(payload)
+    error = excinfo.value
+    assert str(error) == "invalid session payload"
+    assert error.payload is None
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert "s3cret-value" not in repr(error)
+    assert "123456789" not in repr(error)

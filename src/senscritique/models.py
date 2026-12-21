@@ -18,13 +18,18 @@ class Universe(StrEnum):
 
     Values are the strings the GraphQL API uses. ``numeric_id`` is the id used
     in site URLs (``?universe=N``). Movies and TV are the primary targets;
-    ``BOOK`` proves the architecture is not movie-shaped. The remaining
-    SensCritique universes are deliberately unmapped for now (see ROADMAP.md).
+    the others (books, video games, comics, albums, tracks) are mapped so
+    that no item of a user's collection is dropped for belonging to one.
+    TV seasons (id 5) are modelled as ``SeasonSummary``, not a universe.
     """
 
     MOVIE = "movie"
     TV_SHOW = "tvShow"
     BOOK = "book"
+    GAME = "game"
+    COMIC_BOOK = "comicBook"
+    MUSIC_ALBUM = "musicAlbum"
+    MUSIC_TRACK = "musicTrack"
 
     @property
     def numeric_id(self) -> int:
@@ -34,11 +39,16 @@ class Universe(StrEnum):
 
 # Numeric ids as returned by the GraphQL API (Product.universe) and used in
 # site URLs (?universe=N). movie=1 and tvShow=4 come from the s2l contract;
-# book=2 verified live via searchProductExplorer (2026-07).
+# the others verified live (see docs/api/README.md). Id 5 is a TV season,
+# unmapped.
 _UNIVERSE_IDS: dict[Universe, int] = {
     Universe.MOVIE: 1,
     Universe.BOOK: 2,
+    Universe.GAME: 3,
     Universe.TV_SHOW: 4,
+    Universe.COMIC_BOOK: 6,
+    Universe.MUSIC_ALBUM: 7,
+    Universe.MUSIC_TRACK: 8,
 }
 
 

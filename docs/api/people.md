@@ -47,7 +47,8 @@ query Contact($id: Int!) {
   `notifLikeReview`, `top111`, `badge`...), most of them 0. The library keeps
   the non-zero ones only, keyed by the universe string.
 - `bestProducts` mixes universes (movies and tv shows for Spielberg), so
-  unmapped-universe entries are dropped from the parsed list.
+  entries with a universe id the library does not know are dropped from
+  the parsed list.
 - Not consumed: `gender` (an undocumented int), `subtypeId` (person vs
   company vs group, values unverified), `isForbidden`, `coworkers`,
   `knownProducts`, `currentProducts`, `futureProducts`, `popularTracks`,

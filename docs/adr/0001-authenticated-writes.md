@@ -59,7 +59,8 @@ version.
 
 `AuthenticatedSensCritique` keeps the caller's email and password in memory
 for the life of the process (never on disk, never logged) so it can
-re-log in once if the server reports the session expired. That
+re-log in once if the server reports the session expired (one re-login is
+shared by all calls that expired together, inherited reads included). That
 is a real credential-retention decision, not an implementation detail: a
 process holding this client is a process holding a SensCritique password in
 memory for as long as it runs. A client constructed from a bare `Session`

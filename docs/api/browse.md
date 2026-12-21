@@ -89,8 +89,8 @@ groupProducts(
   where `universe: 0` is the all-universes count (78 for Dune, versus 6
   movies and 3 tv shows).
 - A franchise spans universes, so an unfiltered walk yields games, albums and
-  comics that the library's `Universe` enum does not map; they are skipped
-  leniently. Pass `universe` to avoid that.
+  comics alongside the movies. All of them are mapped; an id the library does
+  not know is skipped leniently.
 - `GroupSort`: same six values as `GenreSort`.
 - `franchise.url` came back null here even though the work-details
   `franchises` field returns it.

@@ -53,15 +53,21 @@ approach in git history or re-run an introspection query by hand.
 `Product.universe` is numeric in responses; query variables and filters use
 strings:
 
-| String   | Numeric id | Notes                          |
-| -------- | ---------- | ------------------------------ |
-| `movie`  | 1          | proven by s2l contract         |
-| `book`   | 2          | verified live via search probe |
-| `tvShow` | 4          | proven by s2l contract         |
+| String       | Numeric id | Notes                                        |
+| ------------ | ---------- | -------------------------------------------- |
+| `movie`      | 1          | proven by s2l contract                       |
+| `book`       | 2          | verified live via search probe               |
+| `game`       | 3          | verified live (collection of a real account) |
+| `tvShow`     | 4          | proven by s2l contract                       |
+| `comicBook`  | 6          | verified live (collection of a real account) |
+| `musicAlbum` | 7          | verified live (search probes, 2026-07-29)    |
+| `musicTrack` | 8          | verified live (album tracklist, 2026-07-29)  |
 
-The other SensCritique universes (video games, comics, albums, tracks) exist
-in the API but are deliberately not mapped by the library yet; the full
-live-verified mapping is recorded in the repo `ROADMAP.md`.
+Tracks are absent from the search index: filtering search on `musicTrack`
+returns nothing or a server error. Reach them through an album's
+`tracklistExtract { items { ... } }`.
+
+Id 5 is a TV season, modelled as `SeasonSummary` rather than a universe.
 
 ## Operation contracts
 

@@ -5,8 +5,9 @@ built on its public GraphQL API. The default client is read-only (collections,
 search, work details, topcharts, reviews) and needs no credentials; an opt-in
 authenticated client adds writes. No scraping, no persistence.
 
-Movies and TV shows are the primary targets; books are supported to prove the
-design is not movie-shaped. Full seven-universe support is the eventual goal.
+Movies and TV shows are the primary targets. Books, video games, comics,
+albums and tracks are mapped too, so no item of a collection is dropped for
+belonging to one.
 
 ## Install
 
@@ -125,7 +126,9 @@ asyncio.run(main())
 
 Credentials are held in memory only, for the life of the process, never on
 disk and never logged, solely so the client can transparently re-login once
-if the server reports the session expired. Construct with a previously
+if the server reports the session expired. Calls that expire together share
+one re-login, and the inherited read methods get the same treatment as the
+write methods. Construct with a previously
 obtained `Session` (e.g. restored from your own storage) to skip `login()`
 entirely; a client built that way holds no credentials, so an expired
 session raises instead of retrying.
@@ -150,8 +153,8 @@ for why, and [docs/api/auth.md](docs/api/auth.md) for the full contract.
 | `unrecommend(work)`               | `None`                           |
 | `set_current(work)`               | `None`                           |
 | `remove_current(work)`            | `None`                           |
-| `like_person(person)`             | `None`                           |
-| `unlike_person(person)`           | `None`                           |
+| `like_contact(contact)`           | `None`                           |
+| `unlike_contact(contact)`         | `None`                           |
 | `versus(username, universe)`      | `Versus`                         |
 | `list_items_minimal(list_)`       | `tuple[ListItemMinimal, ...]`    |
 | `discover_products(...)`          | `Discovery` (adds `wished`/`recommended` slots) |
