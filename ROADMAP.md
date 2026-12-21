@@ -37,25 +37,30 @@ Notes:
   and unmapped-universe `ParseError` skips (e.g. comics in autocomplete
   results) disappear on their own.
 
-## discoverProducts: personalized slots (need auth)
+## streamingExplorer: authenticated fields (needs auth)
 
-`discoverProducts` returns four suggestion slots. `freshProduct` and
-`popularProduct` work anonymously and are exposed; `wishedProduct` and
-`recommendedProduct` are always null without a session (verified live
-2026-07-29). Same story for the explorer's per-user bits:
-`streamingExplorer.myProviders` is null, and its `onlyWish`/`hideSeen`
-filters (plus `discoverProducts.hideSeen`) have nothing to act on. Revisit
-if auth support ever lands.
+`streamingExplorer.myProviders` is null without a session, and its
+`onlyWish`/`hideSeen` filters have nothing to act on without it (verified
+live 2026-07-29). Out of scope for `AuthenticatedSensCritique`: its read
+scope covers `me`, `versus`, `listFullItemsMinimal`, and the personalized
+`discoverProducts` slots only (see
+[docs/api/auth.md](docs/api/auth.md)), not `streamingExplorer`. Revisit if a
+consumer needs it.
 
-## listFullItemsMinimal (needs auth)
+## setDoneUntil
 
-`listFullItemsMinimal(listId:)` (cheap full list dump: id/position/title)
-rejects unauthenticated callers with `auth/unauthenticated-user` (verified
-live 2026-07-29). The paged `list_items` covers the need meanwhile.
+`setDoneUntil` takes only a `productId`, with no date or episode argument,
+and its semantics were never verified live (probing it risked corrupting
+test-account state with an unknown effect). Deferred until there is a real
+need and a safe way to verify what it actually does; see
+[docs/adr/0001-authenticated-writes.md](docs/adr/0001-authenticated-writes.md).
 
-## versus (needs auth)
+---
 
-`versus(username:, universe:)` compares the logged-in user against another
-(`perfectMatch`, `difference`, `heLikes`, `wishes`... all product lists).
-Verified live 2026-07-29: every field is null without auth, so it is useless
-to this credential-free library today. Revisit if auth support ever lands.
+Previously listed here as "needs auth" and now implemented by
+`AuthenticatedSensCritique` (see [docs/api/auth.md](docs/api/auth.md)):
+personalized `discoverProducts` slots (`wishedProduct`, `recommendedProduct`),
+`listFullItemsMinimal`, and `versus`. One correction against the original
+entries: `listFullItemsMinimal` does not merely reject unauthenticated
+callers, it is **author-only**. A logged-in caller requesting someone else's
+list, even a public one, still gets `list/permission-denied`.

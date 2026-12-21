@@ -21,6 +21,7 @@ class CustomJsonFormatter(JsonFormatter):
         record: logging.LogRecord,
         message_dict: dict[str, Any],
     ) -> None:
+        """Add the ISO-8601 timestamp and upper-case level to every record."""
         super().add_fields(log_record, record, message_dict)
         if not log_record.get("timestamp"):
             log_record["timestamp"] = datetime.now(UTC).isoformat()

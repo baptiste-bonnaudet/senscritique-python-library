@@ -28,6 +28,7 @@ class Universe(StrEnum):
 
     @property
     def numeric_id(self) -> int:
+        """The id this universe carries in site URLs (``?universe=N``)."""
         return _UNIVERSE_IDS[self]
 
 
@@ -291,16 +292,21 @@ class DiscoveryPick(BaseModel):
 
 
 class Discovery(BaseModel):
-    """Public suggestions of ``discoverProducts``.
+    """Suggestions of ``discoverProducts``.
 
-    The API's ``wishedProduct`` and ``recommendedProduct`` slots need a
-    session and are always null here (see ROADMAP.md).
+    ``fresh`` and ``popular`` are public. ``wished`` and ``recommended`` need
+    an authenticated session (see
+    :meth:`~senscritique.AuthenticatedSensCritique.discover_products`) and
+    stay ``None`` otherwise; ``wished`` additionally needs a non-empty
+    wishlist to populate (verified live 2026-07).
     """
 
     model_config = ConfigDict(frozen=True)
 
     fresh: DiscoveryPick | None = None
     popular: DiscoveryPick | None = None
+    wished: DiscoveryPick | None = None
+    recommended: DiscoveryPick | None = None
 
 
 class AutocompleteHit(BaseModel):
@@ -505,6 +511,7 @@ class RatingHistogram(BaseModel):
 
     @property
     def total(self) -> int:
+        """How many users rated the work at all."""
         return sum(self.counts)
 
 
@@ -581,7 +588,13 @@ class ShoutSummary(BaseModel):
 
 
 class WorkDetails(BaseModel):
-    """Detailed information about a single work."""
+    """Detailed information about a single work.
+
+    Credits appear twice: ``creators``, ``screenwriters`` and ``producers``
+    are plain names, while ``directed_by``, ``written_by`` and ``produced_by``
+    carry the contact ids :meth:`~senscritique.SensCritique.contact_products`
+    needs to fetch someone else's work.
+    """
 
     model_config = ConfigDict(frozen=True)
 
@@ -602,6 +615,12 @@ class WorkDetails(BaseModel):
     alternative_titles: tuple[str, ...] = ()
     screenwriters: tuple[str, ...] = ()
     producers: tuple[str, ...] = ()
+    # The same people as the three name tuples above, carrying the ids that
+    # `contact_products` needs. Names without an id are dropped here and kept
+    # there, so neither view is a subset of the other by construction.
+    directed_by: tuple[ContactSummary, ...] = ()
+    written_by: tuple[ContactSummary, ...] = ()
+    produced_by: tuple[ContactSummary, ...] = ()
     cast: tuple[CastMember, ...] = ()
     stats: WorkStats | None = None
     rating_histogram: RatingHistogram | None = None
@@ -642,4 +661,103 @@ class BulkResult[T](BaseModel):
 
     @property
     def ok(self) -> bool:
+        """True when every item parsed and nothing was skipped."""
         return not self.errors
+
+
+class Session(BaseModel):
+    """An authenticated session: the auth token plus who it belongs to.
+
+    In-memory and serializable; persisting it to disk is the caller's job.
+    ``token`` is the raw ``cookieRef`` sent as the ``authorization`` header
+    (no ``Bearer`` prefix) and must never be logged: :meth:`__repr__` and
+    ``str()`` both redact it.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    token: str
+    user_id: int
+    username: str
+    expires_at: datetime.datetime | None = None
+
+    @property
+    def is_expired(self) -> bool:
+        """True when ``expires_at`` is set and in the past; False otherwise.
+
+        ``False`` when ``expires_at`` is unknown, since expiry is ultimately
+        decided by the server: an unrecognized token surfaces as
+        :class:`~senscritique.errors.SessionExpiredError` on the next call.
+        """
+        if self.expires_at is None:
+            return False
+        now = datetime.datetime.now(self.expires_at.tzinfo)
+        return self.expires_at <= now
+
+    def __repr__(self) -> str:
+        return (
+            f"Session(user_id={self.user_id!r}, username={self.username!r}, "
+            f"expires_at={self.expires_at!r}, token='***')"
+        )
+
+    __str__ = __repr__
+
+
+class AuthenticatedUser(BaseModel):
+    """The authenticated account's own profile (the ``me`` payload).
+
+    Unlike :class:`UserProfile`, this exposes fields only the account holder
+    can see: ``email``, its validation state, and whether the account has a
+    password set.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    username: str
+    name: str | None = None
+    display_name: str | None = None
+    email: str | None = None
+    email_validated: bool = False
+    has_password: bool = False
+    date_created: datetime.datetime | None = None
+    avatar_url: str | None = None
+
+
+class ListItemMinimal(BaseModel):
+    """One entry of ``listFullItemsMinimal``, an author-only unhydrated view.
+
+    ``name`` is presumably set for people entries and ``title`` for works,
+    though only ``title`` has been observed populated (verified live 2026-07,
+    a movie item had ``name: null``).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    id: int
+    position: int | None = None
+    title: str | None = None
+    name: str | None = None
+
+
+class Versus(BaseModel):
+    """Head-to-head comparison between the authenticated user and another user.
+
+    Every slot is a tuple of :class:`WorkSummary`. Only ``perfect_match``
+    (works both users rated the same) has verified population semantics; the
+    other five slots (``difference``, ``they_like``, ``wishes``, ``alone``,
+    ``solo``) came back empty on a near-empty test account, so their exact
+    population rules are unverified (verified live 2026-07).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    user_id: int
+    username: str
+    name: str | None = None
+    perfect_match: tuple[WorkSummary, ...] = ()
+    difference: tuple[WorkSummary, ...] = ()
+    they_like: tuple[WorkSummary, ...] = ()
+    wishes: tuple[WorkSummary, ...] = ()
+    alone: tuple[WorkSummary, ...] = ()
+    solo: tuple[WorkSummary, ...] = ()

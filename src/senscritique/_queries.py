@@ -303,13 +303,13 @@ query WorkDetails($id: Int!, $seasonsLimit: Int) {
     dateRelease
     frenchReleaseDate
     genresInfos { label }
-    directors { name }
-    creators { name }
-    authors { name }
-    developers { name }
-    artists { name }
-    screenwriters { name }
-    producers { name }
+    directors { name person_id url }
+    creators { name person_id url }
+    authors { name person_id url }
+    developers { name person_id url }
+    artists { name person_id url }
+    screenwriters { name person_id url }
+    producers { name person_id url }
     actors { name role url person_id }
     alternativeTitles
     medias { picture backdrop screenshot }
@@ -642,6 +642,214 @@ query SearchContacts($query: String, $limit: Int, $offset: Int) {
       picture
       profession
     }
+  }
+}
+"""
+
+# -- authenticated: session -------------------------------------------------
+
+SIGN_IN = """
+mutation SignIn($email: String!, $password: String!) {
+  signInWithEmailAndPassword(email: $email, password: $password) {
+    isNew
+    userCookie { id userId cookieRef dateExpiration applicationId }
+    me { id name username email validEmail }
+  }
+}
+"""
+
+ME = """
+query Me {
+  me {
+    id name username displayed_name email validEmail hasPassword
+    dateCreation firstName lastName zipCode rights
+    medias { avatar backdrop }
+  }
+}
+"""
+
+VERSUS = (
+    """
+query Versus($username: String, $universe: String) {
+  versus(username: $username, universe: $universe) {
+    user { id name username }
+    perfectMatch {
+"""
+    + _WORK_SUMMARY_FIELDS
+    + """
+    }
+    difference {
+"""
+    + _WORK_SUMMARY_FIELDS
+    + """
+    }
+    heLikes {
+"""
+    + _WORK_SUMMARY_FIELDS
+    + """
+    }
+    wishes {
+"""
+    + _WORK_SUMMARY_FIELDS
+    + """
+    }
+    alone {
+"""
+    + _WORK_SUMMARY_FIELDS
+    + """
+    }
+    solo {
+"""
+    + _WORK_SUMMARY_FIELDS
+    + """
+    }
+  }
+}
+"""
+)
+
+LIST_ITEMS_MINIMAL = """
+query ListFullItemsMinimal($listId: Int!) {
+  listFullItemsMinimal(listId: $listId) {
+    id
+    position
+    title
+    name
+  }
+}
+"""
+
+# Personalized variant of DISCOVER_PRODUCTS: adds the two slots that need a
+# session (`wishedProduct`, `recommendedProduct`) and the `hideSeen` arg.
+DISCOVER_PRODUCTS_AUTHENTICATED = (
+    """
+query DiscoverProducts(
+  $universe: String!, $mood: DiscoveryMood, $type: ProductDiscoveryType,
+  $excludedProductIds: [Int!], $hideSeen: Boolean
+) {
+  discoverProducts(
+    universe: $universe, mood: $mood, type: $type,
+    excludedProductIds: $excludedProductIds, hideSeen: $hideSeen
+  ) {
+    freshProduct {
+"""
+    + _DISCOVERY_PICK_FIELDS
+    + """
+    }
+    popularProduct {
+"""
+    + _DISCOVERY_PICK_FIELDS
+    + """
+    }
+    wishedProduct {
+"""
+    + _DISCOVERY_PICK_FIELDS
+    + """
+    }
+    recommendedProduct {
+"""
+    + _DISCOVERY_PICK_FIELDS
+    + """
+    }
+  }
+}
+"""
+)
+
+# -- authenticated: writes ----------------------------------------------------
+# Rating a work also marks it done server-side (isDone flips true); unrating
+# does not undo that (verified live 2026-07).
+
+PRODUCT_RATE = """
+mutation ProductRate($productId: Int!, $rating: Int!, $formatId: Int) {
+  productRate(productId: $productId, rating: $rating, formatId: $formatId) {
+    id
+  }
+}
+"""
+
+PRODUCT_UNRATE = """
+mutation ProductUnrate($productId: Int!) {
+  productUnrate(productId: $productId)
+}
+"""
+
+PRODUCT_WISH = """
+mutation ProductWish($productId: Int!) {
+  productWish(productId: $productId)
+}
+"""
+
+PRODUCT_UNWISH = """
+mutation ProductUnwish($productId: Int!) {
+  productUnwish(productId: $productId)
+}
+"""
+
+PRODUCT_DONE = """
+mutation ProductDone($productId: Int!) {
+  productDone(productId: $productId) {
+    success
+    hasFinishedSeason
+  }
+}
+"""
+
+PRODUCT_UNDONE = """
+mutation ProductUndone($productId: Int!) {
+  productUndone(productId: $productId) {
+    success
+    hasFinishedSeason
+  }
+}
+"""
+
+# `date` is "YYYY-MM-DD", interpreted by the API in Europe/Paris (verified
+# live 2026-07: "2026-07-30" reads back as "2026-07-29T22:00:00.000Z").
+SET_PRODUCT_DATE_DONE = """
+mutation SetProductDateDone($productId: Int!, $date: String!) {
+  setProductDateDone(productId: $productId, date: $date) {
+    id
+  }
+}
+"""
+
+PRODUCT_RECOMMEND = """
+mutation ProductRecommend($productId: Int!) {
+  productRecommend(productId: $productId)
+}
+"""
+
+PRODUCT_UNRECOMMEND = """
+mutation ProductUnrecommend($productId: Int!) {
+  productUnrecommend(productId: $productId)
+}
+"""
+
+PRODUCT_SET_IS_CURRENT = """
+mutation ProductSetIsCurrent($productId: Int!) {
+  productSetIsCurrent(productId: $productId)
+}
+"""
+
+PRODUCT_REMOVE_IS_CURRENT = """
+mutation ProductRemoveIsCurrent($productId: Int!) {
+  productRemoveIsCurrent(productId: $productId)
+}
+"""
+
+CONTACT_LIKE = """
+mutation ContactLike($id: Int!) {
+  contactLike(id: $id) {
+    id
+  }
+}
+"""
+
+CONTACT_UNLIKE = """
+mutation ContactUnlike($id: Int!) {
+  contactUnlike(id: $id) {
+    id
   }
 }
 """

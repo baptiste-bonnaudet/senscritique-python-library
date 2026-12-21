@@ -1,0 +1,58 @@
+{
+  "data": {
+    "discoverProducts": {
+      "freshProduct": {
+        "product": {
+          "id": 111660012,
+          "title": "Her Private Hell",
+          "originalTitle": null,
+          "yearOfProduction": 2026,
+          "universe": 1,
+          "url": "/film/her_private_hell/111660012",
+          "slug": "her_private_hell",
+          "rating": 4.2
+        },
+        "similarProduct": null
+      },
+      "popularProduct": {
+        "product": {
+          "id": 372138,
+          "title": "La Ligne verte",
+          "originalTitle": "The Green Mile",
+          "yearOfProduction": 2000,
+          "universe": 1,
+          "url": "/film/la_ligne_verte/372138",
+          "slug": "la_ligne_verte",
+          "rating": 7.8
+        },
+        "similarProduct": null
+      },
+      "wishedProduct": {
+        "product": {
+          "id": 432069,
+          "title": "Sonatine - Mélodie mortelle",
+          "originalTitle": "Sonatine",
+          "yearOfProduction": 1995,
+          "universe": 1,
+          "url": "/film/sonatine_melodie_mortelle/432069",
+          "slug": "sonatine_melodie_mortelle",
+          "rating": 7.7
+        },
+        "similarProduct": null
+      },
+      "recommendedProduct": {
+        "product": {
+          "id": 466657,
+          "title": "Scarface",
+          "originalTitle": null,
+          "yearOfProduction": 1984,
+          "universe": 1,
+          "url": "/film/scarface/466657",
+          "slug": "scarface",
+          "rating": 7.6
+        },
+        "similarProduct": null
+      }
+    }
+  }
+}

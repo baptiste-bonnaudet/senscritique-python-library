@@ -3,16 +3,23 @@
 from importlib.metadata import PackageNotFoundError, version
 
 from ._transport import RateLimit, RetryConfig
+from .auth import AuthenticatedSensCritique
 from .client import SensCritique
 from .errors import (
+    AuthenticationError,
+    EmailNotValidatedError,
     GraphQLError,
+    InvalidCredentialsError,
     ParseError,
+    PermissionDeniedError,
     RateLimitedError,
     SensCritiqueError,
+    SessionExpiredError,
     TransportError,
     UserNotFoundError,
 )
 from .models import (
+    AuthenticatedUser,
     AutocompleteHit,
     BulkError,
     BulkResult,
@@ -32,6 +39,7 @@ from .models import (
     GenreSort,
     GroupSort,
     ListItem,
+    ListItemMinimal,
     ListSearchHit,
     ListSummary,
     PollSearchHit,
@@ -43,6 +51,7 @@ from .models import (
     ReviewFilter,
     ReviewSort,
     SeasonSummary,
+    Session,
     ShoutSort,
     ShoutSummary,
     StreamingProvider,
@@ -53,12 +62,13 @@ from .models import (
     UserProfile,
     UserSearchHit,
     UserStats,
+    Versus,
     VodOffer,
     WorkDetails,
     WorkStats,
     WorkSummary,
 )
-from .sync import SensCritiqueSync
+from .sync import AuthenticatedSensCritiqueSync, SensCritiqueSync
 
 try:
     __version__ = version("senscritique")
@@ -66,6 +76,10 @@ except PackageNotFoundError:  # pragma: no cover - not installed
     __version__ = "0.0.0"
 
 __all__ = [
+    "AuthenticatedSensCritique",
+    "AuthenticatedSensCritiqueSync",
+    "AuthenticatedUser",
+    "AuthenticationError",
     "AutocompleteHit",
     "BulkError",
     "BulkResult",
@@ -80,15 +94,19 @@ __all__ = [
     "DiscoveryMood",
     "DiscoveryPick",
     "DiscoveryType",
+    "EmailNotValidatedError",
     "Franchise",
     "Genre",
     "GenreSort",
     "GraphQLError",
     "GroupSort",
+    "InvalidCredentialsError",
     "ListItem",
+    "ListItemMinimal",
     "ListSearchHit",
     "ListSummary",
     "ParseError",
+    "PermissionDeniedError",
     "PollSearchHit",
     "PollSummary",
     "Provider",
@@ -104,6 +122,8 @@ __all__ = [
     "SensCritique",
     "SensCritiqueError",
     "SensCritiqueSync",
+    "Session",
+    "SessionExpiredError",
     "ShoutSort",
     "ShoutSummary",
     "StreamingProvider",
@@ -116,6 +136,7 @@ __all__ = [
     "UserProfile",
     "UserSearchHit",
     "UserStats",
+    "Versus",
     "VodOffer",
     "WorkDetails",
     "WorkStats",

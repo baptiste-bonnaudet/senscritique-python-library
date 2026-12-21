@@ -43,7 +43,7 @@ async def test_collection_paginates(load_fixture: Any) -> None:
         httpx.Response(200, json=load_fixture("collection_page2.json")),
     ]
     async with make_client() as sc:
-        items = [item async for item in sc.collection("bbo8-dev", page_size=2)]
+        items = [item async for item in sc.collection("bbo8", page_size=2)]
 
     # Page 2's only item is malformed (no id) and is skipped leniently.
     assert len(items) == 2
@@ -73,10 +73,7 @@ async def test_collection_strict_raises(load_fixture: Any) -> None:
     ]
     async with make_client() as sc:
         with pytest.raises(ParseError):
-            _ = [
-                item
-                async for item in sc.collection("bbo8-dev", strict=True, page_size=2)
-            ]
+            _ = [item async for item in sc.collection("bbo8", strict=True, page_size=2)]
 
 
 @respx.mock
@@ -88,7 +85,7 @@ async def test_collection_all_reports_errors(load_fixture: Any) -> None:
     ]
     async with make_client() as sc:
         result = await sc.collection_all(
-            "bbo8-dev", Universe.MOVIE, CollectionAction.DONE, page_size=2
+            "bbo8", Universe.MOVIE, CollectionAction.DONE, page_size=2
         )
     assert len(result.items) == 2
     assert len(result.errors) == 1
@@ -111,7 +108,7 @@ async def test_collection_empty() -> None:
         json={"data": {"user": {"collection": {"total": 0, "products": None}}}}
     )
     async with make_client() as sc:
-        items = [item async for item in sc.collection("bbo8-dev", Universe.BOOK)]
+        items = [item async for item in sc.collection("bbo8", Universe.BOOK)]
     assert items == []
 
 
@@ -121,7 +118,7 @@ async def test_collection_filter_variables(load_fixture: Any) -> None:
     route.respond(json=load_fixture("collection_page2.json"))
     async with make_client() as sc:
         await sc.collection_all(
-            "bbo8-dev",
+            "bbo8",
             action="RATING",
             year_date_done=2021,
             order="USER_RATING_DESC",
@@ -139,25 +136,25 @@ async def test_collection_filter_variables(load_fixture: Any) -> None:
 async def test_collection_invalid_sort_rejected() -> None:
     async with make_client() as sc:
         with pytest.raises(ValueError):
-            await sc.collection_all("bbo8-dev", order="BEST_FIRST")
+            await sc.collection_all("bbo8", order="BEST_FIRST")
 
 
 @respx.mock
 async def test_user_profile(load_fixture: Any) -> None:
     respx.post(GRAPHQL_URL).respond(json=load_fixture("user_profile.json"))
     async with make_client() as sc:
-        profile = await sc.user_profile("bbo8-dev")
+        profile = await sc.user_profile("bbo8")
     assert profile.id == 529392
-    assert profile.username == "bbo8-dev"
+    assert profile.username == "bbo8"
     assert profile.date_created is not None
-    assert profile.date_created.year == 2014
+    assert profile.date_created.year == 2016
     assert profile.avatar_url is not None
     assert profile.stats is not None
-    assert profile.stats.collection_count == 1841
-    assert profile.stats.diary_count == 348
+    assert profile.stats.collection_count == 733
+    assert profile.stats.diary_count == 142
     # Unmapped universes keep their API string keys; "total" is dropped.
-    assert profile.rating_counts["movie"] == 947
-    assert profile.rating_counts["musicAlbum"] == 554
+    assert profile.rating_counts["movie"] == 401
+    assert profile.rating_counts["comicBook"] == 1
     assert "total" not in profile.rating_counts
     assert profile.wish_counts["movie"] >= 0
 
@@ -177,11 +174,11 @@ async def test_search_users(load_fixture: Any) -> None:
     async with make_client() as sc:
         hits = await sc.search_users("sergent", limit=3)
     # The id-less hit is skipped leniently.
-    assert [h.username for h in hits] == ["Sergent_Pepper", "Sergent-Steiner"]
+    assert [h.username for h in hits] == ["reviewer-a", "reviewer-b"]
     assert hits[0].id == 105078
     assert hits[0].followers_count == 17502
     assert hits[0].rating_count == 11289
-    assert hits[0].url == "https://www.senscritique.com/Sergent_Pepper"
+    assert hits[0].url == "https://www.senscritique.com/reviewer-a"
     variables = graphql_variables(route.calls[0].request)
     assert variables["query"] == "sergent"
 
@@ -207,9 +204,7 @@ async def test_search(load_fixture: Any) -> None:
     ]
     assert all(w.universe is Universe.MOVIE for w in results)
     variables = graphql_variables(route.calls[0].request)
-    assert variables["filters"] == [
-        {"identifier": "universe", "termValues": ["movie"]}
-    ]
+    assert variables["filters"] == [{"identifier": "universe", "termValues": ["movie"]}]
 
 
 @respx.mock
@@ -271,6 +266,9 @@ async def test_work_details(load_fixture: Any) -> None:
     assert details.year == 1928
     assert details.universe is Universe.MOVIE
     assert details.creators == ("Friedrich Wilhelm Murnau",)
+    # This payload names him without an id, which the identified view drops
+    # rather than inventing one.
+    assert details.directed_by == ()
     assert details.genres == ("Drame", "Romance", "Muet")
     assert details.duration_seconds == 5640
     assert details.release_date == datetime.date(1927, 11, 4)
@@ -295,6 +293,13 @@ async def test_work_details_full(load_fixture: Any) -> None:
     assert details.alternative_titles == ("Dune 2",)
     assert details.screenwriters == ("Denis Villeneuve", "Jon Spaihts")
     assert details.producers == ("Denis Villeneuve", "Thomas Tull")
+    assert [(p.id, p.name) for p in details.directed_by] == [
+        (42786, "Denis Villeneuve")
+    ]
+    assert details.directed_by[0].url == "/contact/Denis_Villeneuve/42786"
+    assert [p.id for p in details.written_by] == [42786, 498431]
+    # Thomas Tull carries no id in the payload, so he stays a name only.
+    assert [p.name for p in details.produced_by] == ["Denis Villeneuve"]
     assert [c.name for c in details.cast] == [
         "Timothée Chalamet",
         "Zendaya",
@@ -347,7 +352,7 @@ async def test_work_reviews_paginates(load_fixture: Any) -> None:
             r async for r in sc.work_reviews(45424060, page_size=2, sort_by="DATE_DESC")
         ]
     assert [r.id for r in reviews] == [278545164, 302330727, 301955219]
-    assert reviews[0].author_username == "Sergent_Pepper"
+    assert reviews[0].author_username == "reviewer-a"
     assert reviews[0].rating == 9
     variables = graphql_variables(route.calls[0].request)
     assert variables["limit"] == 2
@@ -377,7 +382,7 @@ async def test_work_shouts_lenient_and_all(load_fixture: Any) -> None:
     assert [s.id for s in result.items] == [397332, 504753]
     assert len(result.errors) == 1
     assert result.items[0].like_count == 109
-    assert result.items[0].author_username == "mikeopuvty"
+    assert result.items[0].author_username == "shouter-a"
     assert result.items[0].date_created is not None
     assert result.items[0].rating is None
 
@@ -415,7 +420,7 @@ async def test_list_details(load_fixture: Any) -> None:
     assert details.is_ordered is True
     assert details.is_official is False
     assert details.product_count == 111
-    assert details.author_username == "MilOvni"
+    assert details.author_username == "list-author-a"
 
 
 @respx.mock
@@ -450,7 +455,7 @@ async def test_search_lists(load_fixture: Any) -> None:
     assert hits[0].like_count == 442
     assert hits[0].universe_id == 1
     assert hits[0].product_count == 111
-    assert hits[0].author_username == "MilOvni"
+    assert hits[0].author_username == "list-author-a"
 
 
 @respx.mock
@@ -527,7 +532,7 @@ async def test_review(load_fixture: Any) -> None:
     assert review.id == 7355694
     assert review.title == "Amour et Désir"
     assert review.rating == 10
-    assert review.author_username == "Aurea"
+    assert review.author_username == "reviewer-e"
     assert review.body_html is not None
     assert review.body_html.startswith("<p>")
     assert review.date_created is not None
@@ -545,7 +550,7 @@ async def test_review_unknown_id() -> None:
 async def test_invalid_action_rejected() -> None:
     async with make_client() as sc:
         with pytest.raises(ValueError):
-            _ = [item async for item in sc.collection("bbo8-dev", action="RATED")]
+            _ = [item async for item in sc.collection("bbo8", action="RATED")]
 
 
 # -- browse and discovery ----------------------------------------------------
@@ -649,10 +654,7 @@ async def test_products_by_release_without_year(load_fixture: Any) -> None:
     route = respx.post(GRAPHQL_URL)
     route.respond(json=load_fixture("products_by_release.json"))
     async with make_client() as sc:
-        works = [
-            work
-            async for work in sc.products_by_release("book", page_size=3)
-        ]
+        works = [work async for work in sc.products_by_release("book", page_size=3)]
     assert len(works) == 3
     variables = graphql_variables(route.calls[0].request)
     assert variables["universe"] == "book"
@@ -665,9 +667,7 @@ async def test_products_by_month_stops_on_short_page(load_fixture: Any) -> None:
     route = respx.post(GRAPHQL_URL)
     route.respond(json=load_fixture("products_by_month.json"))
     async with make_client() as sc:
-        works = [
-            work async for work in sc.products_by_month(2026, 6, page_size=5)
-        ]
+        works = [work async for work in sc.products_by_month(2026, 6, page_size=5)]
     # The bare product list carries no total: a short page ends the walk.
     assert len(route.calls) == 1
     assert len(works) == 3
@@ -687,9 +687,7 @@ async def test_release_listings_mirror_iterator_and_collector(
     ]
     async with make_client() as sc:
         month = await sc.products_by_month_all(2026, 6, "tvShow", page_size=5)
-        week = [
-            work async for work in sc.products_by_day(2026, 6, 3, page_size=5)
-        ]
+        week = [work async for work in sc.products_by_day(2026, 6, 3, page_size=5)]
     assert len(month.items) == 3
     assert len(week) == 3
     assert graphql_variables(route.calls[0].request)["universe"] == "tvShow"
@@ -749,9 +747,7 @@ async def test_group_products_walks_full_pages(load_fixture: Any) -> None:
         httpx.Response(200, json={"data": {"groupProducts": {"items": []}}}),
     ]
     async with make_client() as sc:
-        works = [
-            work async for work in sc.group_products(260, page_size=3)
-        ]
+        works = [work async for work in sc.group_products(260, page_size=3)]
     # A full page asks for the next one; the empty page ends the walk.
     assert len(route.calls) == 2
     assert [w.id for w in works] == [73299785]

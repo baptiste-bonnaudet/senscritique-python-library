@@ -52,12 +52,17 @@ def test_parse_date() -> None:
         parse_date("not a date")
 
 
+def test_parse_date_zero_filled_components_are_unknown() -> None:
+    # SensCritique writes the components it does not know as zeros.
+    assert parse_date("1970-00-00") is None
+    assert parse_date("1965-06-00") is None
+    assert parse_date("1970-00-00T00:00:00Z") is None
+
+
 def test_parse_datetime() -> None:
     assert parse_datetime(None) is None
     parsed = parse_datetime("2022-05-05T16:10:33.000Z")
-    assert parsed == datetime.datetime(
-        2022, 5, 5, 16, 10, 33, tzinfo=datetime.UTC
-    )
+    assert parsed == datetime.datetime(2022, 5, 5, 16, 10, 33, tzinfo=datetime.UTC)
     with pytest.raises(ParseError):
         parse_datetime(1234)
 
@@ -113,8 +118,7 @@ def test_extract_numeric_id() -> None:
         == 451178
     )
     assert (
-        extract_numeric_id("/film/l_aurore/critique/7355694/", kind="review")
-        == 7355694
+        extract_numeric_id("/film/l_aurore/critique/7355694/", kind="review") == 7355694
     )
     assert (
         extract_numeric_id(
@@ -128,9 +132,7 @@ def test_extract_numeric_id() -> None:
 
 def test_parse_paris_date_shifts_back_to_the_calendar_day() -> None:
     # The API stores birthdays as Paris midnight expressed in UTC.
-    assert parse_paris_date("1946-12-17T23:00:00.000Z") == datetime.date(
-        1946, 12, 18
-    )
+    assert parse_paris_date("1946-12-17T23:00:00.000Z") == datetime.date(1946, 12, 18)
     assert parse_paris_date("1927-07-05T00:00:00.000Z") == datetime.date(1927, 7, 5)
     assert parse_paris_date(None) is None
     with pytest.raises(ParseError):

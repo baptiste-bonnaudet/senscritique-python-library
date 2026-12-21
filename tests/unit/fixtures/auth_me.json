@@ -1,0 +1,22 @@
+{
+  "data": {
+    "me": {
+      "id": 2499911,
+      "name": "bbo8-dev",
+      "username": "bbo8-dev",
+      "displayed_name": "bbo8-dev",
+      "email": "user@example.com",
+      "validEmail": true,
+      "hasPassword": true,
+      "dateCreation": "2026-07-30T23:11:43.000Z",
+      "firstName": null,
+      "lastName": null,
+      "zipCode": null,
+      "rights": 1,
+      "medias": {
+        "avatar": "https://media.senscritique.com/missing/3000/0x0/missing.png",
+        "backdrop": "https://media.senscritique.com/missing/2/400x0/missing.jpg"
+      }
+    }
+  }
+}

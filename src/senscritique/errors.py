@@ -67,3 +67,53 @@ class ParseError(SensCritiqueError):
     def __init__(self, message: str, *, payload: Any = None) -> None:
         super().__init__(message)
         self.payload = payload
+
+
+class AuthenticationError(SensCritiqueError):
+    """Base class for authentication failures.
+
+    ``errors`` holds the raw GraphQL error objects that caused this, the way
+    :class:`GraphQLError` does. It is empty for failures raised client-side
+    before any request went out (e.g. calling a write with no active session).
+    """
+
+    def __init__(
+        self, message: str, *, errors: list[dict[str, Any]] | None = None
+    ) -> None:
+        super().__init__(message)
+        self.errors = errors if errors is not None else []
+
+
+class InvalidCredentialsError(AuthenticationError):
+    """Login was rejected outright: wrong password, unknown user, or any other
+    definitive ``auth/*`` failure that is not a session expiry. Never retried.
+    """
+
+
+class SessionExpiredError(AuthenticationError):
+    """The session token is missing or expired (``auth/unauthenticated-user``).
+
+    The authenticated client retries the operation once, after a fresh login.
+    """
+
+
+class EmailNotValidatedError(AuthenticationError):
+    """The account's email is not validated (``auth/user-email-not-validated``).
+
+    Every write is refused while this is the case. Never retried.
+    """
+
+
+class PermissionDeniedError(SensCritiqueError):
+    """The authenticated user lacks permission for the requested resource.
+
+    Raised for the API's ``list/permission-denied`` code, e.g. reading
+    someone else's list with
+    :meth:`~senscritique.AuthenticatedSensCritique.list_items_minimal`.
+    ``errors`` holds the raw GraphQL error objects, the way
+    :class:`GraphQLError` does.
+    """
+
+    def __init__(self, message: str, *, errors: list[dict[str, Any]]) -> None:
+        super().__init__(message)
+        self.errors = errors

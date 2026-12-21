@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable, Sequence
-from typing import Any
+from typing import Any, Self
 
 import httpx
 
@@ -119,7 +119,8 @@ class SensCritique:
 
     Rate limiting (1 request / 2.5 s) and retries are on by default; pass
     ``rate_limit=RateLimit(min_interval=0)`` to disable, or custom configs to
-    tune. No credentials are handled anywhere (auth may be added later).
+    tune. This client handles no credentials; see ``AuthenticatedSensCritique`` for the
+    opt-in read-write client.
     """
 
     def __init__(
@@ -141,13 +142,17 @@ class SensCritique:
                 rate_limit=rate_limit, retry=retry, timeout=timeout, **kwargs
             )
 
-    async def __aenter__(self) -> SensCritique:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, *exc_info: object) -> None:
         await self.aclose()
 
     async def aclose(self) -> None:
+        """Close the underlying HTTP client.
+
+        Called for you when the client is used as an async context manager.
+        """
         await self._transport.aclose()
 
     # -- collection ---------------------------------------------------------
@@ -834,9 +839,7 @@ class SensCritique:
             except ParseError as exc:
                 if strict:
                     raise
-                logger.warning(
-                    "skipping malformed poll", extra={"error": str(exc)}
-                )
+                logger.warning("skipping malformed poll", extra={"error": str(exc)})
         return results
 
     async def search_polls(
@@ -946,9 +949,7 @@ class SensCritique:
             except ParseError as exc:
                 if strict:
                     raise
-                logger.warning(
-                    "skipping malformed genre", extra={"error": str(exc)}
-                )
+                logger.warning("skipping malformed genre", extra={"error": str(exc)})
         return genres
 
     def _genre_product_payloads(
@@ -986,9 +987,7 @@ class SensCritique:
         ``genre_id`` comes from :meth:`genres`; omitting it browses the whole
         universe.
         """
-        payloads = self._genre_product_payloads(
-            universe, genre_id, order, page_size
-        )
+        payloads = self._genre_product_payloads(universe, genre_id, order, page_size)
         return self._lenient_items(
             payloads, parse_work_summary, "genre product", strict
         )
@@ -1007,9 +1006,7 @@ class SensCritique:
         A universe holds six figures of works; pass ``genre_id`` and expect a
         long, rate-limited walk.
         """
-        payloads = self._genre_product_payloads(
-            universe, genre_id, order, page_size
-        )
+        payloads = self._genre_product_payloads(universe, genre_id, order, page_size)
         return await self._collect_items(payloads, parse_work_summary, strict)
 
     # -- releases -----------------------------------------------------------
@@ -1266,9 +1263,7 @@ class SensCritique:
             except ParseError as exc:
                 if strict:
                     raise
-                logger.warning(
-                    "skipping malformed provider", extra={"error": str(exc)}
-                )
+                logger.warning("skipping malformed provider", extra={"error": str(exc)})
         return providers
 
     def _streaming_payloads(

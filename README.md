@@ -1,8 +1,9 @@
 # senscritique-python-library
 
 Async Python client library for [SensCritique](https://www.senscritique.com),
-built on its public GraphQL API. Read-only: collections, search, work
-details, topcharts, and reviews. No credentials, no scraping, no persistence.
+built on its public GraphQL API. The default client is read-only (collections,
+search, work details, topcharts, reviews) and needs no credentials; an opt-in
+authenticated client adds writes. No scraping, no persistence.
 
 Movies and TV shows are the primary targets; books are supported to prove the
 design is not movie-shaped. Full seven-universe support is the eventual goal.
@@ -27,6 +28,7 @@ Async (the core API):
 import asyncio
 from senscritique import SensCritique, Universe
 
+
 async def main() -> None:
     async with SensCritique() as sc:
         # Paginated collection as an async iterator
@@ -44,6 +46,7 @@ async def main() -> None:
         if result.items and result.items[0].review_url:
             review = await sc.review(result.items[0].review_url)
 
+
 asyncio.run(main())
 ```
 
@@ -59,8 +62,8 @@ with SensCritiqueSync() as sc:
 
 ## Design principles
 
-- **Read-only, zero credentials.** Structured so auth can be added later
-  without a rewrite.
+- **Read-only, zero credentials by default.** Writes live in the opt-in
+  `AuthenticatedSensCritique` subclass.
 - **Pure stateless client.** Typed Pydantic v2 models at the boundary, no
   cache, no storage.
 - **Async core** (`httpx.AsyncClient`) with a thin sync facade running on a
@@ -95,6 +98,63 @@ with SensCritiqueSync() as sc:
 
 The GraphQL contracts behind each operation are documented in
 [docs/api/](docs/api/README.md).
+
+## Authenticated client
+
+`AuthenticatedSensCritique` subclasses `SensCritique` and adds login plus a
+narrow set of write operations: rating, wishing, marking done, setting the
+done date, recommending, setting current, and liking people. It is an
+opt-in import; nothing about it changes the client above.
+
+```python
+import asyncio
+from senscritique import AuthenticatedSensCritique
+
+
+async def main() -> None:
+    async with AuthenticatedSensCritique() as sc:
+        await sc.login("user@example.com", "hunter2")
+        await sc.rate(451178, 8)  # also marks the work done
+        await sc.wish(498012)
+        me = await sc.me()
+        print(me.username, me.email_validated)
+
+
+asyncio.run(main())
+```
+
+Credentials are held in memory only, for the life of the process, never on
+disk and never logged, solely so the client can transparently re-login once
+if the server reports the session expired. Construct with a previously
+obtained `Session` (e.g. restored from your own storage) to skip `login()`
+entirely; a client built that way holds no credentials, so an expired
+session raises instead of retrying.
+
+The write surface is deliberately narrow: the collection family plus liking
+people. No reviews, no lists, no shouts, no follows. See
+[docs/adr/0001-authenticated-writes.md](docs/adr/0001-authenticated-writes.md)
+for why, and [docs/api/auth.md](docs/api/auth.md) for the full contract.
+
+| Method                          | Returns                        |
+| -------------------------------- | ------------------------------- |
+| `login(email, password)`         | `Session`                       |
+| `me()`                            | `AuthenticatedUser`              |
+| `rate(work, rating)`              | `None`                           |
+| `unrate(work)`                    | `None`                           |
+| `wish(work)`                      | `None`                           |
+| `unwish(work)`                    | `None`                           |
+| `mark_done(work)`                 | `bool`                           |
+| `unmark_done(work)`               | `bool`                           |
+| `set_date_done(work, date)`       | `None`                           |
+| `recommend(work)`                 | `None`                           |
+| `unrecommend(work)`               | `None`                           |
+| `set_current(work)`               | `None`                           |
+| `remove_current(work)`            | `None`                           |
+| `like_person(person)`             | `None`                           |
+| `unlike_person(person)`           | `None`                           |
+| `versus(username, universe)`      | `Versus`                         |
+| `list_items_minimal(list_)`       | `tuple[ListItemMinimal, ...]`    |
+| `discover_products(...)`          | `Discovery` (adds `wished`/`recommended` slots) |
 
 ## Development
 
